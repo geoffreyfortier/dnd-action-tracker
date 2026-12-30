@@ -32,9 +32,9 @@ Optionally pairs with a lightweight `save-encounter.php` script for self-hosted 
 
 ## Overview
 
-**Tactical Combat & Encounter Tracker** lives in a single HTML file (`tactical-combat-tracker-v3.html`) styled with Tailwind CSS (via CDN) and powered by vanilla JavaScript. Everything runs client-side with automatic persistence to `localStorage`, so you can open it from a USB drive, bookmark it on a tablet, or host it alongside your campaign notes.
+**Tactical Combat & Encounter Tracker** lives in a single HTML file (`index.html`) styled with Tailwind CSS (via CDN) and powered by vanilla JavaScript. Everything runs client-side with automatic persistence to `localStorage`, so you can open it from a USB drive, bookmark it on a tablet, or host it alongside your campaign notes.
 
-It intentionally omits HP tracking to keep the board uncluttered and system-agnostic-making it equally useful for D&D 5e, Pathfinder, OSR, and custom tabletop systems.
+It intentionally omits HP tracking to keep the board uncluttered and make it more version-agnostic.
 
 ---
 
@@ -67,7 +67,7 @@ It intentionally omits HP tracking to keep the board uncluttered and system-agno
 ### Offline / Local Use
 
 1. Download or clone this repository.
-2. Open `tactical-combat-tracker-v3.html` in any modern web browser.
+2. Open `index.html` in any modern web browser.
 3. That's it-state auto-saves to your browser's `localStorage` as you play.
 
 ### Self-Hosted Setup (with PHP Sync)
@@ -75,7 +75,7 @@ It intentionally omits HP tracking to keep the board uncluttered and system-agno
 If you want to back up encounters to disk on your own web server:
 
 1. Upload **both** files to the same directory on a PHP-enabled server:
-   - `tactical-combat-tracker-v3.html`
+   - `index.html`
    - `save-encounter.php`
 2. Ensure the web server user has write permissions for that directory (the script will automatically create an `encounters/` subfolder on the first save).
 3. *(Recommended)* Restrict direct public directory listing/browsing of `encounters/` in your web server config (`.htaccess`, Nginx, etc.) if you don't want saved JSON files publicly visible.
