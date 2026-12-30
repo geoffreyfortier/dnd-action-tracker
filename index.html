@@ -1,0 +1,2723 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tactical Combat &amp; Encounter Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            display: ['Cinzel', 'Georgia', 'serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg-canvas: #0b0e14;
+      --bg-surface: #111622;
+      --bg-surface-alt: #161d2d;
+      --accent-amber: #f59e0b;
+      --text-primary: #f1f5f9;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: var(--bg-canvas);
+      background-image:
+        radial-gradient(circle at 12% 0%, rgba(245, 158, 11, 0.08), transparent 36%),
+        radial-gradient(circle at 88% 8%, rgba(56, 189, 248, 0.06), transparent 38%),
+        linear-gradient(to bottom, rgba(17, 22, 34, 0.88), rgba(11, 14, 20, 1));
+      color: var(--text-primary);
+      font-family: 'Inter', system-ui, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .tabletop-scroll::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    .tabletop-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.45);
+      border-radius: 9999px;
+    }
+    .tabletop-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.38);
+      border-radius: 9999px;
+    }
+    .tabletop-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(245, 158, 11, 0.55);
+    }
+
+    .combatant-active {
+      border-color: var(--accent-amber) !important;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(22, 29, 45, 0.96) 45%, rgba(17, 22, 34, 0.98) 100%);
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.28), 0 12px 28px -10px rgba(0, 0, 0, 0.72);
+    }
+
+    @keyframes triggerPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.35); }
+      50% { box-shadow: 0 0 0 5px rgba(245, 158, 11, 0); }
+    }
+    .trigger-alert-badge {
+      animation: triggerPulse 2.2s infinite;
+    }
+
+    .action-pill {
+      transition: all 0.14s ease;
+      user-select: none;
+    }
+    .action-pill[aria-pressed="true"] {
+      opacity: 0.48;
+      text-decoration: line-through;
+      transform: translateY(1px);
+    }
+    .action-pill[aria-pressed="false"]:hover {
+      transform: translateY(-1px);
+      border-color: rgba(245, 158, 11, 0.55);
+    }
+  </style>
+</head>
+<body class="text-slate-100 antialiased selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- =======================================================================
+       TOP COMMAND HEADER
+       ======================================================================= -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/90 bg-[#0d111a]/95 backdrop-blur-md">
+    <div class="mx-auto max-w-[1620px] px-3 py-3 sm:px-6 space-y-2.5">
+      <div class="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
+
+        <!-- Brand -->
+        <div class="flex items-center gap-2.5 shrink-0">
+          <span class="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-400 shadow-inner">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.5 17.5L3 6V3h3l11.5 11.5M13 7l4-4 4 4-4 4M6 18l-3 3m4-2l-2 2" />
+            </svg>
+          </span>
+          <div>
+            <h1 class="font-display text-base sm:text-lg font-bold tracking-wide text-slate-100 leading-tight uppercase">
+              Tactical Combat Tracker
+            </h1>
+            <p class="text-[11px] text-slate-400">
+              Initiative · Action Economy · Persistent Effects · Log
+            </p>
+          </div>
+        </div>
+
+        <!-- Round, Turn & Export Controls -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-1.5">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-300/80">Round</span>
+            <span id="round-counter-display" class="font-mono text-lg font-bold text-amber-300">1</span>
+          </div>
+
+          <div class="flex items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-900/90 px-3 py-1.5 max-w-[220px]">
+            <span class="h-2 w-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+            <span class="text-[11px] uppercase tracking-wider text-slate-400 shrink-0">Turn:</span>
+            <span id="active-turn-name" class="truncate text-sm font-semibold text-slate-100">None</span>
+          </div>
+
+          <button
+            id="btn-prev-turn"
+            type="button"
+            title="Step backward through turns and rounds (restores persistent effects)"
+            class="rounded-xl border border-slate-700 bg-slate-800/90 px-3 py-2 text-xs sm:text-sm font-medium text-slate-200 hover:bg-slate-700 hover:border-slate-600 active:scale-[0.99] transition cursor-pointer"
+          >
+            ← Prev
+          </button>
+
+          <button
+            id="btn-next-turn"
+            type="button"
+            title="Next Turn (Shortcut: N)"
+            class="rounded-xl border border-amber-400/50 bg-amber-500 px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-950 shadow-sm hover:bg-amber-400 active:scale-[0.99] transition cursor-pointer"
+          >
+            Next Turn <span class="hidden sm:inline font-mono text-[11px] opacity-75 ml-1">[N]</span>
+          </button>
+
+          <button
+            id="btn-next-round"
+            type="button"
+            title="Step through remaining turns into the next Round"
+            class="rounded-xl border border-sky-500/40 bg-sky-500/15 px-3 py-2 text-xs sm:text-sm font-medium text-sky-200 hover:bg-sky-500/25 active:scale-[0.99] transition cursor-pointer"
+          >
+            + Round
+          </button>
+
+          <button
+            id="btn-reset-actions"
+            type="button"
+            title="Refresh Action, Bonus Action, Free Action, Reaction & Move for all combatants"
+            class="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs sm:text-sm font-medium text-emerald-300 hover:bg-emerald-500/20 active:scale-[0.99] transition cursor-pointer"
+          >
+            Reset Actions
+          </button>
+
+          <button
+            id="btn-reset-encounter"
+            type="button"
+            title="Reset round, turn pointer, and action ticks"
+            class="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs sm:text-sm font-medium text-rose-300 hover:bg-rose-500/20 active:scale-[0.99] transition cursor-pointer"
+          >
+            Reset
+          </button>
+
+          <button
+            id="btn-header-export-md"
+            type="button"
+            title="Download structured Markdown (.md) combat log"
+            class="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs sm:text-sm font-medium text-amber-200 hover:bg-amber-500/20 active:scale-[0.99] transition cursor-pointer"
+          >
+            Export .md
+          </button>
+
+          <button
+            id="btn-header-save-php"
+            type="button"
+            title="POST encounter JSON snapshot to save-encounter.php"
+            class="rounded-xl border border-sky-500/35 bg-sky-500/10 px-3 py-2 text-xs sm:text-sm font-medium text-sky-200 hover:bg-sky-500/20 active:scale-[0.99] transition cursor-pointer"
+          >
+            Save to Server
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Dedicated Session / Encounter Name Bar -->
+      <div class="flex items-center gap-2.5 w-full">
+        <label for="encounter-label-input" class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 shrink-0">
+          Encounter / Session
+        </label>
+        <input
+          id="encounter-label-input"
+          type="text"
+          placeholder="Name this encounter or session (e.g., Skirmish at the Cinder Gate)..."
+          class="w-full rounded-xl border border-slate-700/80 bg-slate-900/90 px-3.5 py-2 text-sm sm:text-base font-medium text-slate-100 placeholder-slate-500 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20 transition"
+        />
+      </div>
+    </div>
+  </header>
+
+  <!-- =======================================================================
+       INLINE NOTIFICATION BANNER
+       ======================================================================= -->
+  <div id="toast-banner" class="mx-auto max-w-[1620px] px-3 sm:px-6 pt-3 hidden">
+    <div id="toast-inner" class="flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-sm shadow-lg">
+      <span id="toast-message" class="font-medium"></span>
+      <button id="toast-dismiss" type="button" class="text-xs opacity-75 hover:opacity-100 px-2 py-0.5 rounded cursor-pointer">
+        Dismiss
+      </button>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MAIN TWO-PANE WORKSPACE
+       ======================================================================= -->
+  <main class="mx-auto max-w-[1620px] px-3 py-4 sm:px-6 sm:py-6">
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-12 items-start">
+
+      <!-- ===================================================================
+           LEFT PANE (7 cols): Add Combatant + Initiative & Action Economy
+           =================================================================== -->
+      <section aria-label="Initiative and Action Board" class="xl:col-span-7 space-y-5">
+
+        <div class="rounded-2xl border border-slate-800 bg-[#111622]/95 p-4 sm:p-5 shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+            <div>
+              <h2 class="text-sm font-bold uppercase tracking-wider text-amber-400">
+                Add Combatant to Initiative
+              </h2>
+              <p class="text-xs text-slate-400">
+                Add PCs, NPCs, or Monsters by initiative. Use ↑ / ↓ to break ties or adjust order manually.
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-1.5">
+                <input id="auto-sort-toggle" type="checkbox" checked class="rounded border-slate-600 bg-slate-800 text-amber-500 focus:ring-amber-500" />
+                Auto-sort Initiative
+              </label>
+              <button
+                id="btn-sort-now"
+                type="button"
+                class="rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 transition cursor-pointer"
+              >
+                Sort Now
+              </button>
+            </div>
+          </div>
+
+          <form id="add-combatant-form" class="grid grid-cols-1 gap-3 sm:grid-cols-12">
+            <div class="sm:col-span-5">
+              <label for="comb-name" class="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1">
+                Name *
+              </label>
+              <input
+                id="comb-name"
+                type="text"
+                placeholder="e.g., Vaelen, Goblin Scout"
+                class="w-full rounded-xl border border-slate-700/80 bg-slate-900 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-amber-500 focus:outline-none"
+              />
+            </div>
+
+            <div class="sm:col-span-2">
+              <label for="comb-type" class="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1">
+                Type
+              </label>
+              <select
+                id="comb-type"
+                class="w-full rounded-xl border border-slate-700/80 bg-slate-900 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-500 focus:outline-none"
+              >
+                <option value="PC">PC</option>
+                <option value="NPC">NPC</option>
+                <option value="Monster" selected>Monster</option>
+              </select>
+            </div>
+
+            <div class="sm:col-span-2">
+              <label for="comb-init" class="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1">
+                Init
+              </label>
+              <input
+                id="comb-init"
+                type="number"
+                step="any"
+                placeholder="15"
+                class="w-full rounded-xl border border-slate-700/80 bg-slate-900 px-3 py-2 font-mono text-sm text-slate-100 placeholder-slate-500 focus:border-amber-500 focus:outline-none"
+              />
+            </div>
+
+            <div class="sm:col-span-3 flex items-end">
+              <button
+                id="btn-add-combatant"
+                type="submit"
+                class="w-full rounded-xl border border-amber-400/50 bg-amber-500 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-400 active:scale-[0.99] transition cursor-pointer"
+              >
+                + Add
+              </button>
+            </div>
+          </form>
+
+          <!-- Quick Presets Row -->
+          <!-- div class="mt-3 pt-3 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5 text-xs">
+            <span class="text-slate-500 mr-1">Quick Sample:</span>
+            <button type="button" data-preset="fighter" class="quick-preset rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-1 text-slate-300 hover:border-sky-500/40 hover:text-sky-200 transition cursor-pointer">+ PC: Thalia (Init 18)</button>
+            <button type="button" data-preset="wizard" class="quick-preset rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-1 text-slate-300 hover:border-sky-500/40 hover:text-sky-200 transition cursor-pointer">+ PC: Orin (Init 13)</button>
+            <button type="button" data-preset="cultist" class="quick-preset rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-1 text-slate-300 hover:border-rose-500/40 hover:text-rose-200 transition cursor-pointer">+ Monster: Ash Cultist (Init 15)</button>
+            <button type="button" data-preset="warden" class="quick-preset rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-1 text-slate-300 hover:border-amber-500/40 hover:text-amber-200 transition cursor-pointer">+ NPC: Captain Maris (Init 11)</button>
+          </div -->
+        </div>
+
+        <!-- Initiative & Action Economy Roster -->
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300">
+              Initiative Order &amp; Action Economy (<span id="combatant-count">0</span>)
+            </h2>
+            <span class="text-xs text-slate-400">
+              Click action pills to tick off · Click &quot;+ Effect&quot; to attach conditions
+            </span>
+          </div>
+
+          <div id="combatant-list" class="space-y-3">
+            <!-- Combatant cards rendered dynamically -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           RIGHT PANE (5 cols): Persistent Effects + Combat Log & Saved Library
+           =================================================================== -->
+      <aside aria-label="Persistent Effects, Combat Log, and Saved Encounters" class="xl:col-span-5 space-y-5">
+
+        <!-- PERSISTENT EFFECTS & CONDITIONS PANEL -->
+        <section class="rounded-2xl border border-slate-800 bg-[#111622]/95 p-4 sm:p-5 shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm font-bold uppercase tracking-wider text-violet-300">
+                Persistent Effects &amp; Conditions
+              </h2>
+              <p class="text-xs text-slate-400">
+                Track expiration timing, saving throw triggers, and start/end-of-turn effects or damage.
+              </p>
+            </div>
+            <button
+              id="btn-open-effect-modal"
+              type="button"
+              class="rounded-xl border border-violet-400/40 bg-violet-500/15 px-3 py-1.5 text-xs font-semibold text-violet-200 hover:bg-violet-500/25 transition cursor-pointer"
+            >
+              + Attach Effect
+            </button>
+          </div>
+
+          <!-- Filter by combatant -->
+          <div class="mb-3 flex items-center gap-2">
+            <label for="effect-filter-combatant" class="text-xs text-slate-400 shrink-0">Filter:</label>
+            <select
+              id="effect-filter-combatant"
+              class="w-full rounded-xl border border-slate-700/80 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 focus:border-violet-400 focus:outline-none"
+            >
+              <option value="ALL">All Combatants (0)</option>
+            </select>
+          </div>
+
+          <!-- Active Effects List -->
+          <div id="effects-list" class="space-y-2.5 max-h-[380px] overflow-y-auto tabletop-scroll pr-1">
+            <!-- Effect cards rendered dynamically -->
+          </div>
+        </section>
+
+        <!-- TABBED PANEL: COMBAT LOG vs SAVED ENCOUNTERS -->
+        <section class="rounded-2xl border border-slate-800 bg-[#111622]/95 p-4 sm:p-5 shadow-xl">
+          <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-3 mb-4">
+            <div class="flex items-center gap-1.5 rounded-xl bg-slate-900/90 p-1 border border-slate-800">
+              <button
+                id="tab-combat-log"
+                type="button"
+                class="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition cursor-pointer"
+              >
+                Combat Log
+              </button>
+              <button
+                id="tab-saved-encounters"
+                type="button"
+                class="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-white transition cursor-pointer"
+              >
+                Saved Encounters (<span id="saved-count-badge">0</span>)
+              </button>
+            </div>
+
+            <button
+              id="btn-save-encounter"
+              type="button"
+              class="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 transition cursor-pointer"
+            >
+              Save Snapshot
+            </button>
+          </div>
+
+          <!-- VIEW 1: COMBAT LOG -->
+          <div id="view-combat-log" class="space-y-3">
+            <form id="log-note-form" class="flex gap-2">
+              <label for="log-note-input" class="sr-only">Add Combat Log Note</label>
+              <input
+                id="log-note-input"
+                type="text"
+                placeholder="Record a tactical note, roll, or ruling..."
+                class="flex-1 rounded-xl border border-slate-700/80 bg-slate-900 px-3 py-2 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:border-amber-500 focus:outline-none"
+              />
+              <button
+                type="submit"
+                class="rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-100 hover:bg-slate-700 transition cursor-pointer shrink-0"
+              >
+                Log Note
+              </button>
+            </form>
+
+            <div class="flex items-center justify-between text-xs text-slate-400">
+              <div class="flex items-center gap-1.5">
+                <span>Show:</span>
+                <select id="log-round-filter" class="rounded-lg border border-slate-800 bg-slate-900 px-2 py-1 text-xs text-slate-200 focus:outline-none">
+                  <option value="ALL">All Rounds</option>
+                </select>
+              </div>
+              <button id="btn-clear-log" type="button" class="text-rose-400 hover:text-rose-300 transition cursor-pointer">
+                Clear Log
+              </button>
+            </div>
+
+            <div id="combat-log-feed" class="space-y-2 max-h-[420px] overflow-y-auto tabletop-scroll pr-1">
+              <!-- Log entries rendered dynamically -->
+            </div>
+          </div>
+
+          <!-- VIEW 2: SAVED ENCOUNTERS LIBRARY -->
+          <div id="view-saved-encounters" class="hidden space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-xs text-slate-400">
+                Saved locally in <code class="font-mono text-slate-300">localStorage</code> with Markdown/JSON export and PHP endpoint POST.
+              </p>
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  id="btn-export-md"
+                  type="button"
+                  class="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 transition cursor-pointer"
+                >
+                  Export .md
+                </button>
+                <button
+                  id="btn-export-json"
+                  type="button"
+                  class="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 transition cursor-pointer"
+                >
+                  Export JSON
+                </button>
+                <label class="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 transition cursor-pointer">
+                  Import JSON
+                  <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" />
+                </label>
+              </div>
+            </div>
+
+            <div id="saved-encounters-list" class="space-y-2.5 max-h-[260px] overflow-y-auto tabletop-scroll pr-1">
+              <!-- Saved encounter cards rendered dynamically -->
+            </div>
+
+            <div class="rounded-xl border border-slate-800 bg-slate-900/75 p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                  PHP Endpoint Sync
+                </span>
+                <span class="text-[11px] text-emerald-400">Self-Hosted JSON</span>
+              </div>
+              <p class="text-[11px] text-slate-400 leading-relaxed">
+                Works offline in your browser. When hosted alongside <code class="font-mono text-slate-300">save-encounter.php</code>, click POST to save the current encounter JSON to disk.
+              </p>
+              <div class="flex gap-2">
+                <input
+                  id="php-endpoint-url"
+                  type="text"
+                  placeholder="save-encounter.php"
+                  class="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-200 placeholder-slate-600 focus:border-amber-500 focus:outline-none"
+                />
+                <button
+                  id="btn-sync-php"
+                  type="button"
+                  class="rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25 transition cursor-pointer shrink-0"
+                >
+                  POST to PHP
+                </button>
+              </div>
+              <div id="php-sync-status" class="text-[11px] font-mono text-slate-400"></div>
+            </div>
+          </div>
+        </section>
+
+      </aside>
+    </div>
+  </main>
+
+  <!-- =======================================================================
+       MODAL: ATTACH PERSISTENT EFFECT
+       ======================================================================= -->
+  <div id="effect-modal" role="dialog" aria-modal="true" aria-labelledby="effect-modal-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+    <div class="w-full max-w-lg rounded-2xl border border-slate-700 bg-[#131926] p-5 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto tabletop-scroll">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 id="effect-modal-title" class="font-display text-base font-bold text-violet-300">Attach Persistent Effect</h3>
+          <p class="text-xs text-slate-400">Configure expiration timing, saving throw triggers, and periodic effects/damage.</p>
+        </div>
+        <button id="btn-close-effect-modal" type="button" class="rounded-lg px-2.5 py-1 text-sm text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <!-- Inline warning if no combatants exist -->
+      <div id="effect-modal-no-combatants" class="hidden rounded-xl border border-rose-500/40 bg-rose-500/15 px-3.5 py-2.5 text-xs text-rose-200">
+        No combatants are in initiative yet. Add at least one PC, NPC, or Monster first so you can assign a target.
+      </div>
+
+      <!-- Quick Effect Preset Pills -->
+      <div class="flex flex-wrap gap-1.5">
+        <span class="text-[11px] text-slate-400 w-full mb-0.5">Quick Presets:</span>
+        <button type="button" data-eff-tpl="burning" class="eff-tpl rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-1 text-[11px] text-rose-200 hover:border-rose-400 cursor-pointer">Burning</button>
+        <button type="button" data-eff-tpl="poisoned" class="eff-tpl rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-1 text-[11px] text-emerald-200 hover:border-emerald-400 cursor-pointer">Poisoned</button>
+        <button type="button" data-eff-tpl="blessed" class="eff-tpl rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-1 text-[11px] text-sky-200 hover:border-sky-400 cursor-pointer">Blessed</button>
+        <button type="button" data-eff-tpl="frightened" class="eff-tpl rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-1 text-[11px] text-orange-200 hover:border-orange-400 cursor-pointer">Frightened</button>
+        <button type="button" data-eff-tpl="concentration" class="eff-tpl rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-1 text-[11px] text-cyan-200 hover:border-cyan-400 cursor-pointer">Concentration</button>
+        <button type="button" data-eff-tpl="stunned" class="eff-tpl rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-1 text-[11px] text-amber-200 hover:border-amber-400 cursor-pointer">Stunned</button>
+        <button type="button" data-eff-tpl="prone" class="eff-tpl rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-1 text-[11px] text-violet-200 hover:border-violet-400 cursor-pointer">Prone</button>
+        <button type="button" data-eff-tpl="custom" class="eff-tpl rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-1 text-[11px] text-slate-300 hover:border-slate-400 cursor-pointer">Custom</button>
+      </div>
+
+      <form id="effect-form" class="space-y-3 text-sm" novalidate>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label for="eff-target" class="block text-xs font-medium text-slate-300 mb-1">Target Combatant *</label>
+            <select id="eff-target" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-violet-400 focus:outline-none"></select>
+          </div>
+          <div>
+            <label for="eff-name" class="block text-xs font-medium text-slate-300 mb-1">Effect / Condition Name *</label>
+            <input id="eff-name" type="text" placeholder="e.g., Burning, Blessed, Stunned" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-violet-400 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label for="eff-source-name" class="block text-xs font-medium text-slate-300 mb-1">Source / Caster (optional)</label>
+            <input id="eff-source-name" type="text" placeholder="e.g., Flaming Oil" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-violet-400 focus:outline-none" />
+          </div>
+          <div>
+            <label for="eff-duration" class="block text-xs font-medium text-slate-300 mb-1">Duration in Rounds (blank = indefinite)</label>
+            <input id="eff-duration" type="number" min="1" step="1" placeholder="e.g., 3" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-sm text-slate-100 placeholder-slate-500 focus:border-violet-400 focus:outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label for="eff-expires-on" class="block text-xs font-medium text-slate-300 mb-1">Expiration / Tick Timing</label>
+          <select id="eff-expires-on" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-violet-400 focus:outline-none">
+            <option value="target_end">End of Target's Turn</option>
+            <option value="target_start">Start of Target's Turn</option>
+            <option value="source_start">Start of Source's Turn</option>
+            <option value="source_end">End of Source's Turn</option>
+            <option value="round_end">End of Round</option>
+            <option value="until_saved">Until Saved / Manually Ended</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label for="eff-save-trigger" class="block text-xs font-medium text-slate-300 mb-1">Saving Throw Trigger (optional)</label>
+            <input id="eff-save-trigger" type="text" placeholder="e.g., Turn End: DC 13 DEX Save" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-violet-400 focus:outline-none" />
+          </div>
+          <div>
+            <label for="eff-periodic-trigger" class="block text-xs font-medium text-slate-300 mb-1">Periodic Effect / Damage (optional)</label>
+            <input id="eff-periodic-trigger" type="text" placeholder="e.g., Turn Start: 1d6 fire damage" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-violet-400 focus:outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label for="eff-notes" class="block text-xs font-medium text-slate-300 mb-1">Additional Notes / Mechanical Rules (optional)</label>
+          <input id="eff-notes" type="text" placeholder="e.g., Disadvantage on attacks; repeats save at end of each turn" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-violet-400 focus:outline-none" />
+        </div>
+
+        <div id="effect-modal-error" class="hidden text-xs font-medium text-rose-400"></div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+          <button type="button" id="btn-cancel-effect-modal" class="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-700 cursor-pointer">
+            Cancel
+          </button>
+          <button type="submit" id="btn-submit-effect" class="rounded-xl border border-violet-400/50 bg-violet-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-violet-400 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+            Attach Effect
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL: EDIT COMBATANT (Name, Type, Initiative only — no HP)
+       ======================================================================= -->
+  <div id="edit-combatant-modal" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+    <div class="w-full max-w-md rounded-2xl border border-slate-700 bg-[#131926] p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 id="edit-modal-title" class="font-display text-base font-bold text-amber-300">Edit Combatant</h3>
+        <button id="btn-close-edit-modal" type="button" class="rounded-lg px-2.5 py-1 text-sm text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <form id="edit-combatant-form" class="space-y-3 text-sm">
+        <input id="edit-comb-id" type="hidden" />
+        <div>
+          <label for="edit-comb-name" class="block text-xs font-medium text-slate-300 mb-1">Name</label>
+          <input id="edit-comb-name" type="text" required class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-amber-500 focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="edit-comb-type" class="block text-xs font-medium text-slate-300 mb-1">Type</label>
+            <select id="edit-comb-type" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-amber-500 focus:outline-none">
+              <option value="PC">PC</option>
+              <option value="NPC">NPC</option>
+              <option value="Monster">Monster</option>
+            </select>
+          </div>
+          <div>
+            <label for="edit-comb-init" class="block text-xs font-medium text-slate-300 mb-1">Initiative</label>
+            <input id="edit-comb-init" type="number" step="any" required class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-sm text-slate-100 focus:border-amber-500 focus:outline-none" />
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+          <button type="button" id="btn-cancel-edit-modal" class="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-700 cursor-pointer">
+            Cancel
+          </button>
+          <button type="submit" class="rounded-xl border border-amber-400/50 bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-amber-400 cursor-pointer">
+            Save Changes
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       APPLICATION LOGIC (SELF-CONTAINED, ZERO EXTERNAL DEPENDENCIES)
+       ======================================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY_SAVED = 'ttrpg_combat_saved_encounters_v3';
+      const STORAGE_KEY_AUTOSAVE = 'ttrpg_combat_autosave_state_v3';
+      const STORAGE_KEY_PHP_URL = 'ttrpg_combat_php_endpoint_v3';
+      const MAX_HISTORY_STEPS = 300;
+
+      const ACTION_KEYS = [
+        { key: 'action', label: 'Action', badgeClass: 'border-amber-500/40 bg-amber-500/15 text-amber-200' },
+        { key: 'bonus', label: 'Bonus Action', badgeClass: 'border-sky-500/40 bg-sky-500/15 text-sky-200' },
+        { key: 'free', label: 'Free Action', badgeClass: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200' },
+        { key: 'reaction', label: 'Reaction', badgeClass: 'border-rose-500/40 bg-rose-500/15 text-rose-200' },
+        { key: 'move', label: 'Move', badgeClass: 'border-violet-500/40 bg-violet-500/15 text-violet-200' },
+      ];
+
+      const QUICK_PRESETS = {
+        fighter: { name: 'Thalia Vance', type: 'PC', initiative: 18 },
+        wizard: { name: 'Orin Duskweaver', type: 'PC', initiative: 13 },
+        cultist: { name: 'Ash Cultist', type: 'Monster', initiative: 15 },
+        warden: { name: 'Captain Maris', type: 'NPC', initiative: 11 },
+      };
+
+      const EFFECT_PRESETS = {
+        burning: {
+          name: 'Burning',
+          sourceName: "Flaming Oil",
+          durationRounds: 3,
+          expiresOn: 'target_end',
+          saveTrigger: 'Turn End: DC 13 DEX Save',
+          periodicTrigger: 'Turn Start: 1d6 fire damage',
+          notes: 'Takes fire damage at start of turn; action or end-of-turn DEX save extinguishes.',
+        },
+        poisoned: {
+          name: 'Poisoned',
+          sourceName: 'Venomous Strike',
+          durationRounds: 3,
+          expiresOn: 'target_end',
+          saveTrigger: 'Turn End: DC 14 CON Save',
+          periodicTrigger: '',
+          notes: 'Disadvantage on attack rolls and ability checks.',
+        },
+        blessed: {
+          name: 'Blessed',
+          sourceName: 'Bless Spell',
+          durationRounds: 10,
+          expiresOn: 'source_end',
+          saveTrigger: '',
+          periodicTrigger: '',
+          notes: 'Add 1d4 to attack rolls and saving throws.',
+        },
+        frightened: {
+          name: 'Frightened',
+          sourceName: 'Menacing Presence',
+          durationRounds: 3,
+          expiresOn: 'target_end',
+          saveTrigger: 'Turn End: DC 13 WIS Save',
+          periodicTrigger: '',
+          notes: 'Disadvantage on checks/attacks while source is in sight; cannot move closer.',
+        },
+        concentration: {
+          name: 'Concentration',
+          sourceName: 'Active Spell',
+          durationRounds: 10,
+          expiresOn: 'source_end',
+          saveTrigger: 'On Damage: CON Save (DC 10 or half)',
+          periodicTrigger: '',
+          notes: 'Maintaining concentration on spell.',
+        },
+        stunned: {
+          name: 'Stunned',
+          sourceName: 'Stunning Strike',
+          durationRounds: 1,
+          expiresOn: 'source_end',
+          saveTrigger: '',
+          periodicTrigger: '',
+          notes: 'Incapacitated, cannot move, fails STR and DEX saving throws.',
+        },
+        prone: {
+          name: 'Prone',
+          sourceName: 'Knockdown',
+          durationRounds: '',
+          expiresOn: 'until_saved',
+          saveTrigger: '',
+          periodicTrigger: '',
+          notes: 'Crawl only; melee attacks within 5 ft have advantage, ranged attacks have disadvantage.',
+        },
+        custom: {
+          name: '',
+          sourceName: '',
+          durationRounds: '',
+          expiresOn: 'target_end',
+          saveTrigger: '',
+          periodicTrigger: '',
+          notes: '',
+        },
+      };
+
+      const EXPIRES_ON_LABELS = {
+        target_end: "End of Target's Turn",
+        target_start: "Start of Target's Turn",
+        source_start: "Start of Source's Turn",
+        source_end: "End of Source's Turn",
+        round_end: 'End of Round',
+        until_saved: 'Until Saved / Manual',
+      };
+
+      let savedEncounters = loadSavedEncountersFromStorage();
+      let state = loadAutosaveOrDefault();
+      let activeTab = 'log';
+      let effectFilterId = 'ALL';
+      let logRoundFilter = 'ALL';
+
+      function uid(prefix) {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      function nowTimeString() {
+        return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function deepClone(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function defaultActions() {
+        return {
+          action: false,
+          bonus: false,
+          free: false,
+          reaction: false,
+          move: false,
+          actionNote: '',
+        };
+      }
+
+      function normalizeCombatant(raw, fallbackIdx) {
+        const actionsRaw = raw && typeof raw.actions === 'object' && raw.actions !== null ? raw.actions : {};
+        return {
+          id: typeof raw?.id === 'string' && raw.id ? raw.id : uid('comb'),
+          name: String(raw?.name || 'Unnamed Combatant').trim() || 'Unnamed Combatant',
+          type: ['PC', 'NPC', 'Monster'].includes(raw?.type) ? raw.type : 'Monster',
+          initiative: parseInitValue(raw?.initiative, 0),
+          tieOrder: Number.isFinite(Number(raw?.tieOrder)) ? Number(raw.tieOrder) : (Number.isFinite(Number(fallbackIdx)) ? Number(fallbackIdx) : 0),
+          actions: {
+            action: Boolean(actionsRaw.action),
+            bonus: Boolean(actionsRaw.bonus),
+            free: Boolean(actionsRaw.free),
+            reaction: Boolean(actionsRaw.reaction),
+            move: Boolean(actionsRaw.move),
+            actionNote: typeof actionsRaw.actionNote === 'string'
+              ? actionsRaw.actionNote
+              : (typeof actionsRaw.customNote === 'string' ? actionsRaw.customNote : ''),
+          },
+        };
+      }
+
+      function normalizeEffect(raw, fallbackRound, fallbackTurnIndex) {
+        const rawDur = raw?.durationRounds !== undefined ? raw.durationRounds : raw?.initialDuration;
+        const hasDur = rawDur !== null && rawDur !== '' && rawDur !== undefined && Number.isFinite(Number(rawDur)) && Number(rawDur) >= 1;
+        const durationRounds = hasDur ? Math.floor(Number(rawDur)) : null;
+
+        const rawRem = raw?.remainingRounds;
+        const hasRem = rawRem !== null && rawRem !== '' && rawRem !== undefined && Number.isFinite(Number(rawRem)) && Number(rawRem) >= 1;
+        const remainingRounds = hasRem ? Math.floor(Number(rawRem)) : durationRounds;
+
+        const validExpires = Object.keys(EXPIRES_ON_LABELS);
+        const expiresOn = validExpires.includes(raw?.expiresOn) ? raw.expiresOn : 'target_end';
+
+        return {
+          id: typeof raw?.id === 'string' && raw.id ? raw.id : uid('eff'),
+          name: String(raw?.name || 'Effect').trim() || 'Effect',
+          targetId: String(raw?.targetId || ''),
+          sourceName: String(raw?.sourceName || raw?.source || '').trim(),
+          durationRounds,
+          remainingRounds,
+          appliedRound: Number.isFinite(Number(raw?.appliedRound)) ? Math.max(1, Math.floor(Number(raw.appliedRound))) : fallbackRound,
+          appliedTurnIndex: Number.isFinite(Number(raw?.appliedTurnIndex)) ? Math.max(0, Math.floor(Number(raw.appliedTurnIndex))) : fallbackTurnIndex,
+          expiresOn,
+          saveTrigger: String(raw?.saveTrigger || '').trim(),
+          periodicTrigger: String(raw?.periodicTrigger || '').trim(),
+          notes: String(raw?.notes || '').trim(),
+        };
+      }
+
+      function normalizeState(raw) {
+        if (!raw || typeof raw !== 'object') return createInitialState();
+        const combatants = Array.isArray(raw.combatants) ? raw.combatants.map((c, i) => normalizeCombatant(c, i)) : [];
+        const round = Math.max(1, parseInt(raw.round, 10) || 1);
+        const maxIdx = Math.max(0, combatants.length - 1);
+        const rawTurn = raw.turnIndex !== undefined ? raw.turnIndex : raw.activeTurnIndex;
+        const turnIndex = Math.min(Math.max(0, parseInt(rawTurn, 10) || 0), maxIdx);
+        const effects = Array.isArray(raw.effects)
+          ? raw.effects.map((e) => normalizeEffect(e, round, turnIndex))
+          : [];
+        const logs = Array.isArray(raw.logs) ? raw.logs : [];
+        const history = Array.isArray(raw.history) ? raw.history : [];
+
+        return {
+          label: typeof raw.label === 'string' ? raw.label : 'Skirmish at the Cinder Gate',
+          round,
+          turnIndex,
+          autoSort: typeof raw.autoSort === 'boolean' ? raw.autoSort : true,
+          combatants,
+          effects,
+          logs,
+          history,
+        };
+      }
+
+      function createInitialState() {
+        const c1 = {
+          id: uid('comb'),
+          name: 'Thalia Vance',
+          type: 'PC',
+          initiative: 18,
+          tieOrder: 0,
+          actions: defaultActions(),
+        };
+        const c2 = {
+          id: uid('comb'),
+          name: 'Ash Cultist Acolyte',
+          type: 'Monster',
+          initiative: 15,
+          tieOrder: 1,
+          actions: defaultActions(),
+        };
+        const c3 = {
+          id: uid('comb'),
+          name: 'Orin Duskweaver',
+          type: 'PC',
+          initiative: 12,
+          tieOrder: 2,
+          actions: defaultActions(),
+        };
+
+        const initialEffects = [
+          {
+            id: uid('eff'),
+            name: 'Burning',
+            targetId: c2.id,
+            sourceName: "Flaming Oil",
+            durationRounds: 3,
+            remainingRounds: 3,
+            appliedRound: 1,
+            appliedTurnIndex: 0,
+            expiresOn: 'target_end',
+            saveTrigger: 'Turn End: DC 13 DEX Save',
+            periodicTrigger: 'Turn Start: 1d6 fire damage',
+            notes: 'Takes 1d6 fire damage at start of turn; DEX save at end of turn ends effect.',
+          },
+        ];
+
+        const initialState = {
+          label: 'Skirmish at the Cinder Gate',
+          round: 1,
+          turnIndex: 0,
+          autoSort: true,
+          combatants: [c1, c2, c3],
+          effects: initialEffects,
+          logs: [],
+          history: [],
+        };
+
+        appendLogInternal(initialState, 'system', 'Encounter initialized: "Skirmish at the Cinder Gate" — Round 1 begins.');
+        appendLogInternal(initialState, 'turn', `Turn 1: ${c1.name} (Init ${c1.initiative}) is active.`);
+        return initialState;
+      }
+
+      function loadAutosaveOrDefault() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_AUTOSAVE);
+          if (!raw) return createInitialState();
+          return normalizeState(JSON.parse(raw));
+        } catch (_err) {
+          return createInitialState();
+        }
+      }
+
+      function persistAutosave() {
+        try {
+          localStorage.setItem(STORAGE_KEY_AUTOSAVE, JSON.stringify(state));
+        } catch (_err) {
+          // Ignore storage quota errors
+        }
+      }
+
+      function appendLogInternal(targetState, category, text) {
+        targetState.logs.unshift({
+          id: uid('log'),
+          round: targetState.round,
+          category,
+          text,
+          timestamp: nowTimeString(),
+        });
+      }
+
+      function logEvent(category, text) {
+        appendLogInternal(state, category, text);
+      }
+
+      // =====================================================================
+      // TIMELINE CHECKPOINT HISTORY FOR MULTI-ROUND REWIND
+      // =====================================================================
+      function pushTimelineCheckpoint() {
+        if (!Array.isArray(state.history)) {
+          state.history = [];
+        }
+        state.history.push({
+          round: state.round,
+          turnIndex: state.turnIndex,
+          combatants: deepClone(state.combatants),
+          effects: deepClone(state.effects),
+        });
+        if (state.history.length > MAX_HISTORY_STEPS) {
+          state.history.shift();
+        }
+      }
+
+      // =====================================================================
+      // INLINE TOAST BANNER
+      // =====================================================================
+      let toastTimer = null;
+      function showToast(message, tone) {
+        const banner = document.getElementById('toast-banner');
+        const inner = document.getElementById('toast-inner');
+        const msg = document.getElementById('toast-message');
+        if (!banner || !inner || !msg) return;
+
+        const tones = {
+          info: 'border-amber-500/40 bg-amber-500/15 text-amber-100',
+          success: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-100',
+          warn: 'border-rose-500/40 bg-rose-500/15 text-rose-100',
+        };
+
+        inner.className = `flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-sm shadow-lg ${tones[tone] || tones.info}`;
+        msg.textContent = message;
+        banner.classList.remove('hidden');
+
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          banner.classList.add('hidden');
+        }, 4500);
+      }
+
+      // =====================================================================
+      // DETERMINISTIC PERSISTENT EFFECT TIMING & EXPIRATION ENGINE
+      // =====================================================================
+      function getCombatantName(id) {
+        const found = state.combatants.find((c) => c.id === id);
+        return found ? found.name : 'Unknown Combatant';
+      }
+
+      function matchesSourceCombatant(eff, combatant) {
+        if (!combatant || !eff.sourceName) return false;
+        return eff.sourceName.toLowerCase().includes(combatant.name.toLowerCase());
+      }
+
+      function tickEffectsForTurnBeat(combatant, timing) {
+        if (!combatant) return [];
+        const alerts = [];
+        const surviving = [];
+
+        state.effects.forEach((eff) => {
+          const isTarget = eff.targetId === combatant.id;
+          const isSource = matchesSourceCombatant(eff, combatant);
+
+          // 1. Trigger periodic or save reminders on target's turn start / turn end
+          if (isTarget && timing === 'TURN_START') {
+            if (eff.periodicTrigger && eff.periodicTrigger.toLowerCase().includes('start')) {
+              alerts.push(`${combatant.name} — ${eff.name}: ${eff.periodicTrigger}`);
+              logEvent('effect', `TRIGGER (${combatant.name} Turn Start): "${eff.name}" — ${eff.periodicTrigger}`);
+            }
+            if (eff.saveTrigger && eff.saveTrigger.toLowerCase().includes('start')) {
+              alerts.push(`${combatant.name} — ${eff.name}: ${eff.saveTrigger}`);
+              logEvent('effect', `SAVE DUE (${combatant.name} Turn Start): "${eff.name}" — ${eff.saveTrigger}`);
+            }
+          }
+
+          if (isTarget && timing === 'TURN_END') {
+            if (eff.periodicTrigger && eff.periodicTrigger.toLowerCase().includes('end')) {
+              alerts.push(`${combatant.name} — ${eff.name}: ${eff.periodicTrigger}`);
+              logEvent('effect', `TRIGGER (${combatant.name} Turn End): "${eff.name}" — ${eff.periodicTrigger}`);
+            }
+            if (eff.saveTrigger && eff.saveTrigger.toLowerCase().includes('end')) {
+              alerts.push(`${combatant.name} — ${eff.name}: ${eff.saveTrigger}`);
+              logEvent('effect', `SAVE DUE (${combatant.name} Turn End): "${eff.name}" — ${eff.saveTrigger}`);
+            }
+          }
+
+          // 2. Check if this turn beat matches the effect's expiresOn rule
+          if (eff.expiresOn === 'until_saved' || eff.expiresOn === 'round_end') {
+            surviving.push(eff);
+            return;
+          }
+
+          const isBeatMatch =
+            (timing === 'TURN_START' && isTarget && eff.expiresOn === 'target_start') ||
+            (timing === 'TURN_END' && isTarget && eff.expiresOn === 'target_end') ||
+            (timing === 'TURN_START' && isSource && eff.expiresOn === 'source_start') ||
+            (timing === 'TURN_END' && isSource && eff.expiresOn === 'source_end');
+
+          if (!isBeatMatch) {
+            surviving.push(eff);
+            return;
+          }
+
+          // Do not immediately decrement on the exact same turn end when the effect was just applied
+          if (
+            timing === 'TURN_END' &&
+            eff.appliedRound === state.round &&
+            eff.appliedTurnIndex === state.turnIndex
+          ) {
+            surviving.push(eff);
+            return;
+          }
+
+          if (typeof eff.remainingRounds === 'number' && eff.remainingRounds >= 1) {
+            eff.remainingRounds -= 1;
+            if (eff.remainingRounds <= 0) {
+              const targetName = getCombatantName(eff.targetId);
+              logEvent('effect', `EXPIRED: "${eff.name}" on ${targetName} (${EXPIRES_ON_LABELS[eff.expiresOn] || eff.expiresOn}).`);
+              alerts.push(`"${eff.name}" on ${targetName} expired.`);
+              return;
+            }
+            const targetName = getCombatantName(eff.targetId);
+            logEvent('effect', `TICK: "${eff.name}" on ${targetName} now has ${eff.remainingRounds} round(s) remaining.`);
+            surviving.push(eff);
+            return;
+          }
+
+          // Indefinite duration with a specific turn beat -> expires on that beat
+          const targetName = getCombatantName(eff.targetId);
+          logEvent('effect', `EXPIRED: "${eff.name}" on ${targetName} (${EXPIRES_ON_LABELS[eff.expiresOn] || eff.expiresOn}).`);
+          alerts.push(`"${eff.name}" on ${targetName} expired.`);
+        });
+
+        state.effects = surviving;
+        return alerts;
+      }
+
+      function tickEffectsForEndOfRound() {
+        const alerts = [];
+        const surviving = [];
+
+        state.effects.forEach((eff) => {
+          if (eff.expiresOn !== 'round_end') {
+            surviving.push(eff);
+            return;
+          }
+
+          if (typeof eff.remainingRounds === 'number' && eff.remainingRounds >= 1) {
+            eff.remainingRounds -= 1;
+            if (eff.remainingRounds <= 0) {
+              const targetName = getCombatantName(eff.targetId);
+              logEvent('effect', `EXPIRED at End of Round ${state.round}: "${eff.name}" on ${targetName}.`);
+              alerts.push(`"${eff.name}" on ${targetName} expired.`);
+              return;
+            }
+            const targetName = getCombatantName(eff.targetId);
+            logEvent('effect', `TICK (End of Round ${state.round}): "${eff.name}" on ${targetName} has ${eff.remainingRounds} round(s) remaining.`);
+            surviving.push(eff);
+            return;
+          }
+
+          const targetName = getCombatantName(eff.targetId);
+          logEvent('effect', `EXPIRED at End of Round ${state.round}: "${eff.name}" on ${targetName}.`);
+          alerts.push(`"${eff.name}" on ${targetName} expired.`);
+        });
+
+        state.effects = surviving;
+        return alerts;
+      }
+
+      // =====================================================================
+      // TURN & ROUND PROGRESSION + BACKWARD REWIND
+      // =====================================================================
+      function parseInitValue(val, fallback) {
+        const defaultFallback = Number.isFinite(Number(fallback)) ? Number(fallback) : 0;
+        if (val === null || val === undefined) return defaultFallback;
+        const cleaned = String(val).trim();
+        if (cleaned === '') return defaultFallback;
+        const parsed = Number.parseFloat(cleaned);
+        return Number.isFinite(parsed) ? parsed : defaultFallback;
+      }
+
+      function getTieBreakerOrder(combatant) {
+        return Number.isFinite(Number(combatant?.tieOrder)) ? Number(combatant.tieOrder) : 0;
+      }
+
+      function normalizeTieOrders() {
+        state.combatants.forEach((c, i) => {
+          c.tieOrder = i;
+        });
+      }
+
+      function sortCombatantsByInitiative() {
+        const currentActive = state.combatants[state.turnIndex];
+        state.combatants.sort((a, b) => {
+          const initDiff = parseInitValue(b.initiative, 0) - parseInitValue(a.initiative, 0);
+          if (initDiff !== 0) return initDiff;
+          return getTieBreakerOrder(a) - getTieBreakerOrder(b);
+        });
+        normalizeTieOrders();
+        if (currentActive) {
+          const newIdx = state.combatants.findIndex((c) => c.id === currentActive.id);
+          state.turnIndex = newIdx >= 0 ? newIdx : 0;
+        } else {
+          state.turnIndex = 0;
+        }
+      }
+
+      function refreshCombatantActions(combatant) {
+        if (!combatant) return;
+        combatant.actions.action = false;
+        combatant.actions.bonus = false;
+        combatant.actions.free = false;
+        combatant.actions.reaction = false;
+        combatant.actions.move = false;
+      }
+
+      function resetAllActions() {
+        state.combatants.forEach((c) => {
+          c.actions = defaultActions();
+        });
+        logEvent('action', 'Refreshed Action, Bonus Action, Free Action, Reaction, and Move for all combatants.');
+        showToast('All combatant actions refreshed.', 'success');
+        renderAll();
+      }
+
+      function advanceOneTurnInternal(recordCheckpoint, silentToast) {
+        if (state.combatants.length === 0) return [];
+
+        if (recordCheckpoint) {
+          pushTimelineCheckpoint();
+        }
+
+        const alerts = [];
+        const currentCombatant = state.combatants[state.turnIndex];
+        if (currentCombatant) {
+          alerts.push(...tickEffectsForTurnBeat(currentCombatant, 'TURN_END'));
+        }
+
+        if (state.turnIndex + 1 >= state.combatants.length) {
+          alerts.push(...tickEffectsForEndOfRound());
+          state.round += 1;
+          state.turnIndex = 0;
+
+          state.combatants.forEach((c) => refreshCombatantActions(c));
+          logEvent('round', `=== ROUND ${state.round} STARTED ===`);
+
+          const firstCombatant = state.combatants[0];
+          if (firstCombatant) {
+            logEvent('turn', `Round ${state.round}: ${firstCombatant.name}'s turn begins.`);
+            alerts.push(...tickEffectsForTurnBeat(firstCombatant, 'TURN_START'));
+          }
+        } else {
+          state.turnIndex += 1;
+          const nextCombatant = state.combatants[state.turnIndex];
+          refreshCombatantActions(nextCombatant);
+          logEvent('turn', `Round ${state.round}: ${nextCombatant.name}'s turn begins.`);
+          alerts.push(...tickEffectsForTurnBeat(nextCombatant, 'TURN_START'));
+        }
+
+        if (!silentToast && alerts.length > 0) {
+          showToast(alerts.join(' · '), 'info');
+        }
+
+        return alerts;
+      }
+
+      function nextTurn() {
+        if (state.combatants.length === 0) {
+          showToast('Add at least one combatant to advance turns.', 'warn');
+          return;
+        }
+        advanceOneTurnInternal(true, false);
+        renderAll();
+      }
+
+      function nextRound() {
+        if (state.combatants.length === 0) {
+          showToast('Add combatants before advancing a round.', 'warn');
+          return;
+        }
+
+        pushTimelineCheckpoint();
+        const targetRound = state.round + 1;
+        const collected = [];
+        let guard = 0;
+        const maxSteps = Math.max(1, state.combatants.length + 1);
+
+        while (state.round < targetRound && guard < maxSteps) {
+          collected.push(...advanceOneTurnInternal(false, true));
+          guard += 1;
+        }
+
+        if (collected.length > 0) {
+          showToast(`Round ${state.round}: ${collected.join(' · ')}`, 'info');
+        } else {
+          showToast(`Advanced to Round ${state.round}.`, 'success');
+        }
+        renderAll();
+      }
+
+      function prevTurn() {
+        if (state.combatants.length === 0) return;
+
+        // 1. Primary path: Pop exact checkpoint from state.history
+        if (Array.isArray(state.history) && state.history.length > 0) {
+          const snap = state.history.pop();
+          state.round = Math.max(1, Number(snap.round) || 1);
+          state.turnIndex = Math.min(
+            Math.max(0, Number(snap.turnIndex) || 0),
+            Math.max(0, state.combatants.length - 1)
+          );
+
+          if (Array.isArray(snap.combatants) && snap.combatants.length > 0) {
+            state.combatants = snap.combatants.map((c, i) => normalizeCombatant(c, i));
+          }
+
+          if (Array.isArray(snap.effects)) {
+            state.effects = snap.effects.map((e) => normalizeEffect(e, state.round, state.turnIndex));
+          }
+
+          const activeComb = state.combatants[state.turnIndex];
+          const who = activeComb ? activeComb.name : 'None';
+          logEvent('turn', `Rewound to Round ${state.round} — ${who}'s turn (persistent effects restored).`);
+          showToast(`Rewound to Round ${state.round}: ${who}.`, 'info');
+          renderAll();
+          return;
+        }
+
+        // 2. Fallback path when history is empty: decrement turnIndex / wrap round and reconstruct active effects
+        if (state.turnIndex > 0) {
+          state.turnIndex -= 1;
+        } else if (state.round > 1) {
+          state.round -= 1;
+          state.turnIndex = Math.max(0, state.combatants.length - 1);
+        } else {
+          showToast('Already at Round 1, Turn 1.', 'info');
+          return;
+        }
+
+        // Recalculate remainingRounds for any effect whose appliedRound <= state.round
+        state.effects = state.effects
+          .filter((eff) => (eff.appliedRound || 1) <= state.round)
+          .map((eff) => {
+            if (typeof eff.durationRounds === 'number' && eff.durationRounds >= 1) {
+              const elapsed = Math.max(0, state.round - (eff.appliedRound || 1));
+              const restored = Math.max(1, eff.durationRounds - elapsed);
+              return { ...eff, remainingRounds: restored };
+            }
+            return eff;
+          });
+
+        const c = state.combatants[state.turnIndex];
+        if (c) {
+          logEvent('turn', `Stepped back to Round ${state.round} — ${c.name}'s turn.`);
+        }
+        renderAll();
+      }
+
+      function resetEncounter() {
+        state.round = 1;
+        state.turnIndex = 0;
+        state.history = [];
+        state.combatants.forEach((c) => {
+          c.actions = defaultActions();
+        });
+        logEvent('system', 'Encounter reset to Round 1, Turn 1. Action ticks and rewind history cleared.');
+        showToast('Encounter reset to Round 1.', 'info');
+        renderAll();
+      }
+
+      // =====================================================================
+      // COMBATANT CRUD & ACTION TOGGLES
+      // =====================================================================
+      function addCombatant({ name, type, initiative }) {
+        const cleanName = String(name ?? '').trim() || 'Unnamed Combatant';
+        const cleanType = ['PC', 'NPC', 'Monster'].includes(type) ? type : 'Monster';
+const cleanInit = parseInitValue(initiative, 0);
+
+        const maxTie = state.combatants.reduce((acc, item) => Math.max(acc, getTieBreakerOrder(item)), -1);
+        const combatant = {
+          id: uid('comb'),
+          name: cleanName,
+          type: cleanType,
+          initiative: cleanInit,
+          tieOrder: maxTie + 1,
+          actions: defaultActions(),
+        };
+
+        state.combatants.push(combatant);
+        if (state.autoSort) {
+          sortCombatantsByInitiative();
+        } else {
+          normalizeTieOrders();
+        }
+        if (state.turnIndex < 0 || state.turnIndex >= state.combatants.length) {
+          state.turnIndex = 0;
+        }
+
+        logEvent('combatant', `Added ${combatant.type} "${combatant.name}" (Init ${combatant.initiative}).`);
+        renderAll();
+        return combatant;
+      }
+
+      function removeCombatant(id) {
+        const idx = state.combatants.findIndex((c) => c.id === id);
+        if (idx < 0) return;
+        const removed = state.combatants[idx];
+        state.combatants.splice(idx, 1);
+        state.effects = state.effects.filter((e) => e.targetId !== id);
+
+        if (state.turnIndex >= state.combatants.length) {
+          state.turnIndex = Math.max(0, state.combatants.length - 1);
+        }
+        if (effectFilterId === id) {
+          effectFilterId = 'ALL';
+        }
+
+        logEvent('combatant', `Removed ${removed.type} "${removed.name}" from initiative.`);
+        showToast(`Removed ${removed.name}.`, 'info');
+        renderAll();
+      }
+
+      function moveCombatant(id, direction) {
+        const idx = state.combatants.findIndex((c) => c.id === id);
+        if (idx < 0) return;
+        const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+        if (targetIdx < 0 || targetIdx >= state.combatants.length) return;
+
+        const activeCombatant = state.combatants[state.turnIndex];
+        const temp = state.combatants[idx];
+        const other = state.combatants[targetIdx];
+
+        const tempTie = getTieBreakerOrder(temp);
+        const otherTie = getTieBreakerOrder(other);
+        temp.tieOrder = otherTie;
+        other.tieOrder = tempTie;
+
+        state.combatants[idx] = other;
+        state.combatants[targetIdx] = temp;
+        normalizeTieOrders();
+
+        if (activeCombatant) {
+          state.turnIndex = state.combatants.findIndex((c) => c.id === activeCombatant.id);
+        }
+
+        logEvent('combatant', `Moved "${temp.name}" ${direction} in initiative order.`);
+        renderAll();
+      }
+
+      function setActiveTurn(id) {
+        const idx = state.combatants.findIndex((c) => c.id === id);
+        if (idx < 0) return;
+        pushTimelineCheckpoint();
+        state.turnIndex = idx;
+        const c = state.combatants[idx];
+        logEvent('turn', `Set active turn to ${c.name} (Round ${state.round}).`);
+        renderAll();
+      }
+
+      function toggleActionFlag(combatantId, actionKey) {
+        const combatant = state.combatants.find((c) => c.id === combatantId);
+        const meta = ACTION_KEYS.find((a) => a.key === actionKey);
+        if (!combatant || !meta) return;
+
+        combatant.actions[actionKey] = !combatant.actions[actionKey];
+        const statusText = combatant.actions[actionKey] ? 'USED' : 'AVAILABLE';
+        logEvent('action', `${combatant.name} marked ${meta.label} as ${statusText}.`);
+        renderAll();
+      }
+
+      // =====================================================================
+      // PERSISTENT EFFECTS CRUD & INTERACTIONS
+      // =====================================================================
+      function attachPersistentEffect(payload) {
+        const target = state.combatants.find((c) => c.id === payload.targetId);
+        if (!target) {
+          return { ok: false, error: 'Please select a valid target combatant.' };
+        }
+
+        const cleanName = String(payload.name ?? '').trim();
+        if (!cleanName) {
+          return { ok: false, error: 'Please enter an effect or condition name.' };
+        }
+
+        const rawDur = String(payload.durationRounds ?? '').trim();
+        const parsedDur = rawDur !== '' && Number.isFinite(Number(rawDur)) && Number(rawDur) >= 1
+          ? Math.floor(Number(rawDur))
+          : null;
+
+        const validExpires = Object.keys(EXPIRES_ON_LABELS);
+        const expiresOn = validExpires.includes(payload.expiresOn) ? payload.expiresOn : 'target_end';
+
+        const effect = {
+          id: uid('eff'),
+          name: cleanName,
+          targetId: target.id,
+          sourceName: String(payload.sourceName ?? '').trim(),
+          durationRounds: parsedDur,
+          remainingRounds: parsedDur,
+          appliedRound: state.round,
+          appliedTurnIndex: state.turnIndex,
+          expiresOn,
+          saveTrigger: String(payload.saveTrigger ?? '').trim(),
+          periodicTrigger: String(payload.periodicTrigger ?? '').trim(),
+          notes: String(payload.notes ?? '').trim(),
+        };
+
+        state.effects.push(effect);
+
+        const durSummary = effect.remainingRounds !== null ? ` [${effect.remainingRounds} rds]` : ' [Indefinite]';
+        const srcSummary = effect.sourceName ? ` (Source: ${effect.sourceName})` : '';
+        logEvent(
+          'effect',
+          `Attached "${effect.name}" to ${target.name}${srcSummary}${durSummary} — ${EXPIRES_ON_LABELS[effect.expiresOn]}.`
+        );
+        showToast(`Attached "${effect.name}" to ${target.name}.`, 'success');
+        renderAll();
+        return { ok: true, effect };
+      }
+
+      function markEffectSaved(effectId) {
+        const idx = state.effects.findIndex((e) => e.id === effectId);
+        if (idx < 0) return;
+        const eff = state.effects[idx];
+        const targetName = getCombatantName(eff.targetId);
+        state.effects.splice(idx, 1);
+        logEvent('effect', `SAVED: ${targetName} succeeded on "${eff.name}" — effect ended.`);
+        showToast(`${targetName} saved against "${eff.name}".`, 'success');
+        renderAll();
+      }
+
+      function applyEffectTriggerNow(effectId) {
+        const eff = state.effects.find((e) => e.id === effectId);
+        if (!eff) return;
+        const targetName = getCombatantName(eff.targetId);
+        const detail = eff.periodicTrigger || eff.saveTrigger || eff.notes || 'effect triggered';
+        logEvent('effect', `APPLIED EFFECT: "${eff.name}" on ${targetName} — ${detail}`);
+        showToast(`Triggered "${eff.name}" on ${targetName}: ${detail}`, 'info');
+        renderAll();
+      }
+
+      function decrementEffectOneRound(effectId) {
+        const idx = state.effects.findIndex((e) => e.id === effectId);
+        if (idx < 0) return;
+        const eff = state.effects[idx];
+        const targetName = getCombatantName(eff.targetId);
+
+        if (typeof eff.remainingRounds === 'number' && eff.remainingRounds >= 1) {
+          eff.remainingRounds -= 1;
+          if (eff.remainingRounds <= 0) {
+            state.effects.splice(idx, 1);
+            logEvent('effect', `EXPIRED (-1 Round): "${eff.name}" on ${targetName} ended.`);
+            showToast(`"${eff.name}" on ${targetName} expired.`, 'info');
+          } else {
+            logEvent('effect', `TICK (-1 Round): "${eff.name}" on ${targetName} now has ${eff.remainingRounds} round(s) left.`);
+          }
+          renderAll();
+        } else {
+          showToast(`"${eff.name}" has indefinite duration; use Saved or Remove to end it.`, 'info');
+        }
+      }
+
+      function removeEffect(effectId) {
+        const idx = state.effects.findIndex((e) => e.id === effectId);
+        if (idx < 0) return;
+        const eff = state.effects[idx];
+        const targetName = getCombatantName(eff.targetId);
+        state.effects.splice(idx, 1);
+        logEvent('effect', `Removed "${eff.name}" from ${targetName}.`);
+        renderAll();
+      }
+
+      // =====================================================================
+      // SAVED ENCOUNTERS, MARKDOWN EXPORT, JSON IMPORT/EXPORT & PHP SYNC
+      // =====================================================================
+      function loadSavedEncountersFromStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_SAVED);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (_err) {
+          return [];
+        }
+      }
+
+      function persistSavedEncounters() {
+        try {
+          localStorage.setItem(STORAGE_KEY_SAVED, JSON.stringify(savedEncounters));
+        } catch (_err) {
+          showToast('Could not write to localStorage.', 'warn');
+        }
+      }
+
+      function saveCurrentEncounterSnapshot() {
+        const labelInput = document.getElementById('encounter-label-input');
+        if (labelInput) {
+          state.label = labelInput.value.trim() || 'Untitled Encounter';
+        }
+        const snapshot = {
+          id: uid('enc'),
+          savedAt: new Date().toLocaleString(),
+          label: state.label,
+          round: state.round,
+          combatantCount: state.combatants.length,
+          state: deepClone(state),
+        };
+        savedEncounters.unshift(snapshot);
+        persistSavedEncounters();
+        logEvent('system', `Saved encounter snapshot "${snapshot.label}" (Round ${snapshot.round}).`);
+        showToast(`Saved "${snapshot.label}" (Round ${snapshot.round}).`, 'success');
+        renderAll();
+      }
+
+      function loadSavedEncounterById(id) {
+        const found = savedEncounters.find((s) => s.id === id);
+        if (!found || !found.state) {
+          showToast('Saved encounter not found.', 'warn');
+          return;
+        }
+        state = normalizeState(deepClone(found.state));
+        logEvent('system', `Loaded saved encounter "${state.label}" (Round ${state.round}).`);
+        showToast(`Loaded "${state.label}".`, 'success');
+        activeTab = 'log';
+        renderAll();
+      }
+
+      function deleteSavedEncounterById(id) {
+        savedEncounters = savedEncounters.filter((s) => s.id !== id);
+        persistSavedEncounters();
+        showToast('Deleted saved snapshot.', 'info');
+        renderSavedEncounters();
+      }
+
+      function slugifyFilename(str) {
+        const cleaned = String(str || 'encounter')
+          .toLowerCase()
+          .replace(/[^a-z0-9_-]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+        return cleaned || 'encounter';
+      }
+
+      function triggerFileDownload(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function buildMarkdownLog(targetState) {
+        const title = (targetState.label || 'Untitled Encounter').trim();
+        const activeCombatant = targetState.combatants[targetState.turnIndex];
+        const lines = [];
+
+        lines.push(`# ${title}`);
+        lines.push('');
+        lines.push(`- **Exported:** ${new Date().toLocaleString()}`);
+        lines.push(`- **Current Round:** ${targetState.round}`);
+        lines.push(`- **Active Turn:** ${activeCombatant ? `${activeCombatant.name} (${activeCombatant.type}, Init ${activeCombatant.initiative})` : 'None'}`);
+        lines.push(`- **Combatants:** ${targetState.combatants.length}`);
+        lines.push('');
+
+        lines.push('## Initiative & Action Economy');
+        lines.push('');
+        if (targetState.combatants.length === 0) {
+          lines.push('_No combatants in initiative._');
+        } else {
+          targetState.combatants.forEach((c, idx) => {
+            const marker = idx === targetState.turnIndex ? ' **(Active Turn)**' : '';
+            const used = ACTION_KEYS.filter((ak) => Boolean(c.actions[ak.key])).map((ak) => ak.label);
+            const usedText = used.length > 0 ? `Used: ${used.join(', ')}` : 'All actions available';
+            const noteText = c.actions.actionNote ? ` — Note: ${c.actions.actionNote}` : '';
+            lines.push(`${idx + 1}. **${c.name}** (${c.type}, Init ${c.initiative})${marker} — ${usedText}${noteText}`);
+          });
+        }
+        lines.push('');
+
+        lines.push('## Active Persistent Effects');
+        lines.push('');
+        if (targetState.effects.length === 0) {
+          lines.push('_No active persistent effects._');
+        } else {
+          targetState.effects.forEach((eff) => {
+            const targetFound = targetState.combatants.find((c) => c.id === eff.targetId);
+            const targetName = targetFound ? targetFound.name : 'Unknown Combatant';
+            const parts = [`Expires: ${EXPIRES_ON_LABELS[eff.expiresOn] || eff.expiresOn}`];
+            if (eff.remainingRounds !== null) parts.push(`${eff.remainingRounds} rds left`);
+            if (eff.saveTrigger) parts.push(`Save: ${eff.saveTrigger}`);
+            if (eff.periodicTrigger) parts.push(`Periodic: ${eff.periodicTrigger}`);
+            if (eff.notes) parts.push(`Notes: ${eff.notes}`);
+            const srcStr = eff.sourceName ? ` (Source: ${eff.sourceName})` : '';
+            lines.push(`- **${eff.name}** on **${targetName}**${srcStr} — ${parts.join(' | ')}`);
+          });
+        }
+        lines.push('');
+
+        lines.push('## Round-by-Round Combat Log');
+        lines.push('');
+        if (targetState.logs.length === 0) {
+          lines.push('_No log entries recorded._');
+        } else {
+          const chronological = [...targetState.logs].reverse();
+          const byRound = new Map();
+          chronological.forEach((entry) => {
+            const r = entry.round || 1;
+            if (!byRound.has(r)) byRound.set(r, []);
+            byRound.get(r).push(entry);
+          });
+
+          const sortedRounds = [...byRound.keys()].sort((a, b) => a - b);
+          sortedRounds.forEach((r) => {
+            lines.push(`### Round ${r}`);
+            lines.push('');
+            byRound.get(r).forEach((entry) => {
+              const cat = String(entry.category || 'note').toUpperCase();
+              const ts = entry.timestamp ? ` \`${entry.timestamp}\`` : '';
+              lines.push(`- [${cat}]${ts} ${entry.text}`);
+            });
+            lines.push('');
+          });
+        }
+
+        return lines.join('\n');
+      }
+
+      function exportMarkdownLog(customState) {
+        const target = customState ? normalizeState(customState) : state;
+        const md = buildMarkdownLog(target);
+        const filename = `${slugifyFilename(target.label)}-r${target.round}-log.md`;
+        triggerFileDownload(md, filename, 'text/markdown;charset=utf-8');
+        showToast(`Exported Markdown log (${filename}).`, 'success');
+      }
+
+      function exportEncounterJson() {
+        const payload = JSON.stringify(state, null, 2);
+        const filename = `${slugifyFilename(state.label)}-r${state.round}.json`;
+        triggerFileDownload(payload, filename, 'application/json;charset=utf-8');
+        showToast(`Exported JSON snapshot (${filename}).`, 'success');
+      }
+
+      function handleImportJsonFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(String(ev.target?.result || ''));
+            const candidate = parsed && typeof parsed === 'object' && parsed.encounter && typeof parsed.encounter === 'object'
+              ? parsed.encounter
+              : parsed;
+            state = normalizeState(candidate);
+            logEvent('system', `Imported encounter "${state.label}" (Round ${state.round}) from JSON.`);
+            showToast(`Imported "${state.label}".`, 'success');
+            activeTab = 'log';
+            renderAll();
+          } catch (_err) {
+            showToast('Invalid JSON encounter file.', 'warn');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      async function syncToPhpEndpoint() {
+        const urlInput = document.getElementById('php-endpoint-url');
+        const statusEl = document.getElementById('php-sync-status');
+        const endpoint = (urlInput ? urlInput.value : '').trim() || 'save-encounter.php';
+
+        if (urlInput) urlInput.value = endpoint;
+        try {
+          localStorage.setItem(STORAGE_KEY_PHP_URL, endpoint);
+        } catch (_err) {
+          // Ignore
+        }
+
+        const labelInput = document.getElementById('encounter-label-input');
+        if (labelInput) {
+          state.label = labelInput.value.trim() || 'Untitled Encounter';
+        }
+
+        if (statusEl) {
+          statusEl.className = 'text-[11px] font-mono text-sky-300';
+          statusEl.textContent = `Sending POST to ${endpoint}...`;
+        }
+
+        try {
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              savedAt: new Date().toISOString(),
+              label: state.label,
+              encounter: state,
+            }),
+          });
+
+          const text = await response.text();
+          let data = null;
+          try {
+            data = JSON.parse(text);
+          } catch (_parseErr) {
+            data = null;
+          }
+
+          if (!response.ok || (data && data.ok === false)) {
+            const errMsg = (data && data.error) || `HTTP ${response.status}`;
+            if (statusEl) {
+              statusEl.className = 'text-[11px] font-mono text-rose-400';
+              statusEl.textContent = `Sync failed: ${errMsg}`;
+            }
+            showToast(`PHP save unavailable (${errMsg}). Use Save Snapshot or Export .md locally.`, 'warn');
+            return;
+          }
+
+          const savedFile = data && data.file ? ` (${data.file})` : '';
+          if (statusEl) {
+            statusEl.className = 'text-[11px] font-mono text-emerald-400';
+            statusEl.textContent = `Saved to server${savedFile} at ${nowTimeString()}.`;
+          }
+          logEvent('system', `Synced encounter "${state.label}" (Round ${state.round}) to PHP endpoint "${endpoint}"${savedFile}.`);
+          showToast(`Saved "${state.label}" via PHP${savedFile}.`, 'success');
+          renderCombatLog();
+        } catch (err) {
+          const reason = err && err.message ? err.message : 'Offline / file:// mode';
+          if (statusEl) {
+            statusEl.className = 'text-[11px] font-mono text-rose-400';
+            statusEl.textContent = `Could not reach ${endpoint}: ${reason}`;
+          }
+          showToast(`PHP endpoint unreachable (${reason}). Local snapshot & .md export remain available.`, 'warn');
+        }
+      }
+
+      // =====================================================================
+      // RENDERING PIPELINE
+      // =====================================================================
+      function typeBadgeClasses(type) {
+        if (type === 'PC') return 'border-sky-500/40 bg-sky-500/15 text-sky-300';
+        if (type === 'NPC') return 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300';
+        return 'border-rose-500/40 bg-rose-500/15 text-rose-300';
+      }
+
+      function renderHeaderAndControls() {
+        const labelInput = document.getElementById('encounter-label-input');
+        if (labelInput) {
+          labelInput.title = state.label || '';
+          if (document.activeElement !== labelInput) {
+            labelInput.value = state.label;
+          }
+        }
+
+        const roundDisplay = document.getElementById('round-counter-display');
+        if (roundDisplay) roundDisplay.textContent = String(state.round);
+
+        const activeTurnEl = document.getElementById('active-turn-name');
+        const activeCombatant = state.combatants[state.turnIndex];
+        if (activeTurnEl) {
+          activeTurnEl.textContent = activeCombatant ? activeCombatant.name : 'None';
+        }
+
+        const autoSortCheckbox = document.getElementById('auto-sort-toggle');
+        if (autoSortCheckbox) {
+          autoSortCheckbox.checked = Boolean(state.autoSort);
+        }
+      }
+
+      function renderCombatants() {
+        const listEl = document.getElementById('combatant-list');
+        const countEl = document.getElementById('combatant-count');
+        if (!listEl) return;
+
+        if (countEl) countEl.textContent = String(state.combatants.length);
+
+        if (state.combatants.length === 0) {
+          listEl.innerHTML = `
+            <div class="rounded-2xl border border-dashed border-slate-700/80 bg-[#111622]/60 p-8 text-center space-y-2">
+              <p class="text-sm font-medium text-slate-300">No combatants in initiative yet</p>
+              <p class="text-xs text-slate-400">Use the form above or click a Quick Sample preset to populate the encounter.</p>
+            </div>
+          `;
+          return;
+        }
+
+        listEl.innerHTML = state.combatants.map((c, idx) => {
+          const tiedGroup = state.combatants.filter((item) => parseInitValue(item.initiative, 0) === parseInitValue(c.initiative, 0));
+          const hasTie = tiedGroup.length > 1;
+          const tieRank = tiedGroup.findIndex((item) => item.id === c.id) + 1;
+          const isActive = idx === state.turnIndex;
+          const combatantEffects = state.effects.filter((e) => e.targetId === c.id);
+
+          const actionButtonsHtml = ACTION_KEYS.map((ak) => {
+            const used = Boolean(c.actions[ak.key]);
+            return `
+              <button
+                type="button"
+                data-action-toggle="${escapeHtml(ak.key)}"
+                data-combatant-id="${escapeHtml(c.id)}"
+                aria-pressed="${used ? 'true' : 'false'}"
+                class="action-pill rounded-xl border px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${ak.badgeClass}"
+              >
+                ${used ? '✓ ' : ''}${escapeHtml(ak.label)}
+              </button>
+            `;
+          }).join('');
+
+          const effectChipsHtml = combatantEffects.length > 0
+            ? `<div class="flex flex-wrap gap-1.5 mt-2.5">
+                ${combatantEffects.map((eff) => {
+                  const rds = eff.remainingRounds !== null ? ` (${eff.remainingRounds}r)` : '';
+                  const saveBadge = eff.saveTrigger
+                    ? ` · <span class="text-amber-300">${escapeHtml(eff.saveTrigger)}</span>`
+                    : '';
+                  return `
+                    <span class="inline-flex items-center gap-1 rounded-lg border border-violet-500/35 bg-violet-500/15 px-2 py-0.5 text-[11px] text-violet-200">
+                      <span class="font-semibold">${escapeHtml(eff.name)}</span>${escapeHtml(rds)}${saveBadge}
+                    </span>
+                  `;
+                }).join('')}
+              </div>`
+            : '';
+
+          return `
+            <article class="rounded-2xl border ${isActive ? 'combatant-active' : 'border-slate-800 bg-[#111622]/95'} p-4 transition">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="flex flex-col items-center justify-center rounded-xl border ${isActive ? 'border-amber-400/60 bg-amber-500/20 text-amber-200' : 'border-slate-700/80 bg-slate-900/90 text-slate-200'} px-3 py-1.5 min-w-[58px] shrink-0">
+                    <span class="text-[10px] uppercase tracking-wider opacity-75">Init</span>
+                    <span class="font-mono text-base font-bold leading-tight">${escapeHtml(c.initiative)}</span>
+                  </div>
+
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <h3 class="text-base font-bold text-slate-100 truncate">${escapeHtml(c.name)}</h3>
+                      <span class="rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${typeBadgeClasses(c.type)}">
+                        ${escapeHtml(c.type)}
+                      </span>
+                      ${hasTie ? `<span class="rounded-md border border-cyan-500/40 bg-cyan-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-cyan-200">Tied Init #${tieRank}</span>` : ''}
+                      ${isActive ? `<span class="trigger-alert-badge rounded-md border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">Active Turn</span>` : ''}
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Card Controls -->
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${!isActive ? `
+                    <button
+                      type="button"
+                      data-set-turn="${escapeHtml(c.id)}"
+                      class="rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-1 text-[11px] font-medium text-slate-300 hover:border-amber-400/50 hover:text-amber-200 transition cursor-pointer"
+                    >
+                      Set Turn
+                    </button>
+                  ` : ''}
+                  <button
+                    type="button"
+                    data-attach-effect-for="${escapeHtml(c.id)}"
+                    class="rounded-lg border border-violet-500/35 bg-violet-500/10 px-2 py-1 text-[11px] font-semibold text-violet-200 hover:bg-violet-500/20 transition cursor-pointer"
+                  >
+                    + Effect
+                  </button>
+                  <button
+                    type="button"
+                    data-move-combatant="${escapeHtml(c.id)}"
+                    data-move-dir="up"
+                    ${idx === 0 ? 'disabled' : ''}
+                    title="Move Up"
+                    class="rounded-lg border border-slate-700/80 bg-slate-900 px-2 py-1 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    data-move-combatant="${escapeHtml(c.id)}"
+                    data-move-dir="down"
+                    ${idx === state.combatants.length - 1 ? 'disabled' : ''}
+                    title="Move Down"
+                    class="rounded-lg border border-slate-700/80 bg-slate-900 px-2 py-1 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    data-edit-combatant="${escapeHtml(c.id)}"
+                    class="rounded-lg border border-slate-700/80 bg-slate-900 px-2 py-1 text-[11px] text-slate-300 hover:bg-slate-800 cursor-pointer"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    data-remove-combatant="${escapeHtml(c.id)}"
+                    title="Remove Combatant"
+                    class="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-1 text-[11px] text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+
+              <!-- Action Economy Pills -->
+              <div class="mt-3 pt-3 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5">
+                ${actionButtonsHtml}
+              </div>
+
+              <!-- Optional Action Note -->
+              <div class="mt-2.5">
+                <label for="action-note-${escapeHtml(c.id)}" class="sr-only">Action Note for ${escapeHtml(c.name)}</label>
+                <input
+                  id="action-note-${escapeHtml(c.id)}"
+                  type="text"
+                  data-action-note="${escapeHtml(c.id)}"
+                  value="${escapeHtml(c.actions.actionNote || '')}"
+                  placeholder="Action note (e.g., Dash, Dodge, Readied attack, movement details)..."
+                  class="w-full rounded-xl border border-slate-800 bg-slate-900/75 px-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:border-amber-500/60 focus:outline-none"
+                />
+              </div>
+
+              ${effectChipsHtml}
+            </article>
+          `;
+        }).join('');
+      }
+
+      function renderEffectFilterSelect() {
+        const selectEl = document.getElementById('effect-filter-combatant');
+        if (!selectEl) return;
+
+        const prevVal = effectFilterId;
+        const options = [
+          `<option value="ALL">All Combatants (${state.effects.length})</option>`,
+          ...state.combatants.map((c) => {
+            const count = state.effects.filter((e) => e.targetId === c.id).length;
+            return `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${count})</option>`;
+          }),
+        ];
+        selectEl.innerHTML = options.join('');
+        selectEl.value = [...selectEl.options].some((o) => o.value === prevVal) ? prevVal : 'ALL';
+        effectFilterId = selectEl.value;
+      }
+
+      function renderEffectsList() {
+        renderEffectFilterSelect();
+        const listEl = document.getElementById('effects-list');
+        if (!listEl) return;
+
+        const visible = effectFilterId === 'ALL'
+          ? state.effects
+          : state.effects.filter((e) => e.targetId === effectFilterId);
+
+        if (visible.length === 0) {
+          listEl.innerHTML = `
+            <div class="rounded-xl border border-dashed border-slate-800 bg-slate-900/50 p-5 text-center text-xs text-slate-400">
+              No active persistent effects matching this filter.
+            </div>
+          `;
+          return;
+        }
+
+        listEl.innerHTML = visible.map((eff) => {
+          const targetName = getCombatantName(eff.targetId);
+          const roundsBadge = eff.remainingRounds !== null
+            ? `<span class="rounded-md border border-slate-700 bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-200">${escapeHtml(eff.remainingRounds)} rds</span>`
+            : `<span class="rounded-md border border-slate-700/70 bg-slate-800/60 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">Indefinite</span>`;
+
+          return `
+            <div class="rounded-xl border border-slate-800 bg-slate-900/85 p-3 space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-sm font-bold text-violet-200">${escapeHtml(eff.name)}</span>
+                    <span class="text-xs text-slate-400">on</span>
+                    <span class="text-xs font-semibold text-slate-100">${escapeHtml(targetName)}</span>
+                    ${roundsBadge}
+                  </div>
+                  <p class="text-[11px] text-slate-400 mt-0.5">
+                    ${eff.sourceName ? `Source: ${escapeHtml(eff.sourceName)} · ` : ''}Applied R${escapeHtml(eff.appliedRound || 1)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-remove-effect="${escapeHtml(eff.id)}"
+                  title="Remove Effect"
+                  class="rounded-lg px-2 py-0.5 text-xs text-slate-400 hover:bg-slate-800 hover:text-rose-300 cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5 text-[11px]">
+                <span class="rounded-md border border-slate-700/80 bg-slate-800/70 px-2 py-0.5 text-slate-300">
+                  Expires: ${escapeHtml(EXPIRES_ON_LABELS[eff.expiresOn] || eff.expiresOn)}
+                </span>
+                ${eff.saveTrigger ? `
+                  <span class="rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-amber-200">
+                    ${escapeHtml(eff.saveTrigger)}
+                  </span>
+                ` : ''}
+                ${eff.periodicTrigger ? `
+                  <span class="rounded-md border border-rose-500/35 bg-rose-500/10 px-2 py-0.5 text-rose-200">
+                    ${escapeHtml(eff.periodicTrigger)}
+                  </span>
+                ` : ''}
+              </div>
+
+              ${eff.notes ? `<p class="text-[11px] text-slate-300/90 leading-snug">${escapeHtml(eff.notes)}</p>` : ''}
+
+              <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                <button
+                  type="button"
+                  data-effect-saved="${escapeHtml(eff.id)}"
+                  class="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25 transition cursor-pointer"
+                >
+                  ✓ Saved (End Effect)
+                </button>
+                <button
+                  type="button"
+                  data-effect-trigger="${escapeHtml(eff.id)}"
+                  class="rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/25 transition cursor-pointer"
+                >
+                  ⚡ Apply Effect Now
+                </button>
+                ${eff.remainingRounds !== null ? `
+                  <button
+                    type="button"
+                    data-effect-dec="${escapeHtml(eff.id)}"
+                    class="rounded-lg border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700 transition cursor-pointer"
+                  >
+                    -1 Round
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderRoundFilterSelect() {
+        const selectEl = document.getElementById('log-round-filter');
+        if (!selectEl) return;
+
+        const roundsSet = new Set([state.round]);
+        state.logs.forEach((l) => roundsSet.add(l.round || 1));
+        const sortedRounds = [...roundsSet].sort((a, b) => a - b);
+
+        const prevVal = logRoundFilter;
+        selectEl.innerHTML = [
+          `<option value="ALL">All Rounds (${state.logs.length})</option>`,
+          ...sortedRounds.map((r) => `<option value="${r}">Round ${r}</option>`),
+        ].join('');
+
+        selectEl.value = [...selectEl.options].some((o) => o.value === String(prevVal)) ? String(prevVal) : 'ALL';
+        logRoundFilter = selectEl.value;
+      }
+
+      function categoryStyle(cat) {
+        const map = {
+          round: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
+          turn: 'border-sky-500/35 bg-sky-500/10 text-sky-300',
+          action: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300',
+          effect: 'border-violet-500/35 bg-violet-500/10 text-violet-300',
+          combatant: 'border-slate-600/50 bg-slate-800/80 text-slate-200',
+          note: 'border-slate-700/70 bg-slate-800/60 text-slate-300',
+          system: 'border-slate-700/70 bg-slate-900 text-slate-400',
+        };
+        return map[cat] || map.note;
+      }
+
+      function renderCombatLog() {
+        renderRoundFilterSelect();
+        const feedEl = document.getElementById('combat-log-feed');
+        if (!feedEl) return;
+
+        const filtered = logRoundFilter === 'ALL'
+          ? state.logs
+          : state.logs.filter((l) => String(l.round) === String(logRoundFilter));
+
+        if (filtered.length === 0) {
+          feedEl.innerHTML = `
+            <div class="rounded-xl border border-dashed border-slate-800 bg-slate-900/50 p-5 text-center text-xs text-slate-400">
+              No combat log entries for this filter.
+            </div>
+          `;
+          return;
+        }
+
+        feedEl.innerHTML = filtered.map((entry) => {
+          const isRoundBanner = entry.category === 'round';
+          return `
+            <div class="rounded-xl border ${isRoundBanner ? 'border-amber-500/40 bg-amber-500/10' : 'border-slate-800/90 bg-slate-900/75'} px-3 py-2 text-xs">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold bg-slate-800 text-amber-300">
+                    R${escapeHtml(entry.round)}
+                  </span>
+                  <span class="rounded border px-1.5 py-0.2 text-[10px] font-semibold uppercase ${categoryStyle(entry.category)}">
+                    ${escapeHtml(entry.category)}
+                  </span>
+                </div>
+                <span class="font-mono text-[10px] text-slate-500">${escapeHtml(entry.timestamp || '')}</span>
+              </div>
+              <p class="${isRoundBanner ? 'font-bold text-amber-200' : 'text-slate-200'} leading-relaxed">
+                ${escapeHtml(entry.text)}
+              </p>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderSavedEncounters() {
+        const badgeEl = document.getElementById('saved-count-badge');
+        if (badgeEl) badgeEl.textContent = String(savedEncounters.length);
+
+        const listEl = document.getElementById('saved-encounters-list');
+        if (!listEl) return;
+
+        if (savedEncounters.length === 0) {
+          listEl.innerHTML = `
+            <div class="rounded-xl border border-dashed border-slate-800 bg-slate-900/50 p-5 text-center text-xs text-slate-400">
+              No saved encounter snapshots yet. Click &quot;Save Snapshot&quot; to archive the current encounter.
+            </div>
+          `;
+          return;
+        }
+
+        listEl.innerHTML = savedEncounters.map((snap) => `
+          <div class="rounded-xl border border-slate-800 bg-slate-900/85 p-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-slate-100 truncate">${escapeHtml(snap.label || 'Untitled Encounter')}</p>
+              <p class="text-[11px] text-slate-400 font-mono">
+                Round ${escapeHtml(snap.round)} · ${escapeHtml(snap.combatantCount)} combatants · ${escapeHtml(snap.savedAt || '')}
+              </p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                data-load-saved="${escapeHtml(snap.id)}"
+                class="rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 cursor-pointer"
+              >
+                Load
+              </button>
+              <button
+                type="button"
+                data-export-md-saved="${escapeHtml(snap.id)}"
+                class="rounded-lg border border-slate-700 bg-slate-800 px-2 py-1 text-xs text-slate-200 hover:bg-slate-700 cursor-pointer"
+              >
+                Export .md
+              </button>
+              <button
+                type="button"
+                data-delete-saved="${escapeHtml(snap.id)}"
+                class="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-1 text-xs text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function renderTabs() {
+        const tabLog = document.getElementById('tab-combat-log');
+        const tabSaved = document.getElementById('tab-saved-encounters');
+        const viewLog = document.getElementById('view-combat-log');
+        const viewSaved = document.getElementById('view-saved-encounters');
+
+        if (!tabLog || !tabSaved || !viewLog || !viewSaved) return;
+
+        if (activeTab === 'log') {
+          tabLog.className = 'rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition cursor-pointer';
+          tabSaved.className = 'rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-white transition cursor-pointer';
+          viewLog.classList.remove('hidden');
+          viewSaved.classList.add('hidden');
+        } else {
+          tabSaved.className = 'rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition cursor-pointer';
+          tabLog.className = 'rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-white transition cursor-pointer';
+          viewSaved.classList.remove('hidden');
+          viewLog.classList.add('hidden');
+          renderSavedEncounters();
+        }
+      }
+
+      function renderAll() {
+        persistAutosave();
+        renderHeaderAndControls();
+        renderCombatants();
+        renderEffectsList();
+        renderCombatLog();
+        renderSavedEncounters();
+        renderTabs();
+      }
+
+      // =====================================================================
+      // MODALS: ATTACH EFFECT MODAL & EDIT COMBATANT MODAL
+      // =====================================================================
+      function populateEffectTargetDropdown(preselectTargetId) {
+        const targetSelect = document.getElementById('eff-target');
+        const noCombBanner = document.getElementById('effect-modal-no-combatants');
+        const submitBtn = document.getElementById('btn-submit-effect');
+        if (!targetSelect) return;
+
+        if (state.combatants.length === 0) {
+          targetSelect.innerHTML = `<option value="">-- No Combatants Available --</option>`;
+          targetSelect.disabled = true;
+          if (noCombBanner) noCombBanner.classList.remove('hidden');
+          if (submitBtn) submitBtn.disabled = true;
+          return;
+        }
+
+        targetSelect.disabled = false;
+        if (noCombBanner) noCombBanner.classList.add('hidden');
+        if (submitBtn) submitBtn.disabled = false;
+
+        targetSelect.innerHTML = state.combatants
+          .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${escapeHtml(c.type)} · Init ${escapeHtml(c.initiative)})</option>`)
+          .join('');
+
+        const defaultTargetId =
+          preselectTargetId && state.combatants.some((c) => c.id === preselectTargetId)
+            ? preselectTargetId
+            : (state.combatants[state.turnIndex]?.id || state.combatants[0].id);
+
+        targetSelect.value = defaultTargetId;
+      }
+
+      function applyEffectPresetToForm(presetKey) {
+        const preset = EFFECT_PRESETS[presetKey];
+        if (!preset) return;
+        const nameEl = document.getElementById('eff-name');
+        const sourceEl = document.getElementById('eff-source-name');
+        const durEl = document.getElementById('eff-duration');
+        const expEl = document.getElementById('eff-expires-on');
+        const saveEl = document.getElementById('eff-save-trigger');
+        const perEl = document.getElementById('eff-periodic-trigger');
+        const notesEl = document.getElementById('eff-notes');
+        const errEl = document.getElementById('effect-modal-error');
+
+        if (nameEl) nameEl.value = preset.name;
+        if (sourceEl) sourceEl.value = preset.sourceName;
+        if (durEl) durEl.value = preset.durationRounds === '' ? '' : String(preset.durationRounds);
+        if (expEl) expEl.value = preset.expiresOn;
+        if (saveEl) saveEl.value = preset.saveTrigger;
+        if (perEl) perEl.value = preset.periodicTrigger;
+        if (notesEl) notesEl.value = preset.notes;
+        if (errEl) {
+          errEl.textContent = '';
+          errEl.classList.add('hidden');
+        }
+      }
+
+      function openEffectModal(preselectTargetId) {
+        const modal = document.getElementById('effect-modal');
+        const errEl = document.getElementById('effect-modal-error');
+        if (!modal) return;
+
+        populateEffectTargetDropdown(preselectTargetId || '');
+        applyEffectPresetToForm('custom');
+
+        if (errEl) {
+          errEl.textContent = '';
+          errEl.classList.add('hidden');
+        }
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+
+        const nameEl = document.getElementById('eff-name');
+        if (nameEl && state.combatants.length > 0) {
+          nameEl.focus();
+        }
+      }
+
+      function closeEffectModal() {
+        const modal = document.getElementById('effect-modal');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function openEditCombatantModal(combatantId) {
+        const c = state.combatants.find((item) => item.id === combatantId);
+        const modal = document.getElementById('edit-combatant-modal');
+        if (!c || !modal) return;
+
+        document.getElementById('edit-comb-id').value = c.id;
+        document.getElementById('edit-comb-name').value = c.name;
+        document.getElementById('edit-comb-type').value = c.type;
+        document.getElementById('edit-comb-init').value = String(c.initiative);
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        document.getElementById('edit-comb-name').focus();
+      }
+
+      function closeEditCombatantModal() {
+        const modal = document.getElementById('edit-combatant-modal');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      // =====================================================================
+      // EVENT WIRING
+      // =====================================================================
+      function initEvents() {
+        document.getElementById('toast-dismiss').addEventListener('click', () => {
+          document.getElementById('toast-banner').classList.add('hidden');
+        });
+
+        const labelInput = document.getElementById('encounter-label-input');
+        labelInput.addEventListener('input', (e) => {
+          state.label = e.target.value;
+          labelInput.title = state.label || '';
+          persistAutosave();
+        });
+
+        // Header transport & export controls
+        document.getElementById('btn-prev-turn').addEventListener('click', prevTurn);
+        document.getElementById('btn-next-turn').addEventListener('click', nextTurn);
+        document.getElementById('btn-next-round').addEventListener('click', nextRound);
+        document.getElementById('btn-reset-actions').addEventListener('click', resetAllActions);
+        document.getElementById('btn-reset-encounter').addEventListener('click', resetEncounter);
+        document.getElementById('btn-header-export-md').addEventListener('click', () => exportMarkdownLog(null));
+        document.getElementById('btn-header-save-php').addEventListener('click', syncToPhpEndpoint);
+
+        // Keyboard shortcut N for Next Turn (when not typing in inputs or open modals)
+        document.addEventListener('keydown', (e) => {
+          const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+          if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+          const effectModalOpen = !document.getElementById('effect-modal').classList.contains('hidden');
+          const editModalOpen = !document.getElementById('edit-combatant-modal').classList.contains('hidden');
+          if (e.key === 'Escape') {
+            if (effectModalOpen) closeEffectModal();
+            if (editModalOpen) closeEditCombatantModal();
+            return;
+          }
+          if (effectModalOpen || editModalOpen) return;
+          if (e.key === 'n' || e.key === 'N') {
+            e.preventDefault();
+            nextTurn();
+          }
+        });
+
+        // Initiative sorting controls
+        document.getElementById('auto-sort-toggle').addEventListener('change', (e) => {
+          state.autoSort = Boolean(e.target.checked);
+          if (state.autoSort) {
+            sortCombatantsByInitiative();
+            logEvent('combatant', 'Enabled auto-sort and ordered combatants by initiative.');
+          }
+          renderAll();
+        });
+
+        document.getElementById('btn-sort-now').addEventListener('click', () => {
+          sortCombatantsByInitiative();
+          logEvent('combatant', 'Sorted combatants by initiative descending.');
+          showToast('Sorted initiative order.', 'info');
+          renderAll();
+        });
+
+        // Add Combatant Form
+        const addForm = document.getElementById('add-combatant-form');
+        const nameInput = document.getElementById('comb-name');
+        const typeSelect = document.getElementById('comb-type');
+        const initInput = document.getElementById('comb-init');
+
+        addForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const rawName = nameInput.value;
+          if (!String(rawName).trim()) {
+            showToast('Enter a combatant name first.', 'warn');
+            nameInput.focus();
+            return;
+          }
+          const added = addCombatant({
+            name: rawName,
+            type: typeSelect.value,
+            initiative: initInput.value,
+          });
+          if (added) {
+            nameInput.value = '';
+            initInput.value = '';
+            nameInput.focus();
+            showToast(`Added ${added.type} "${added.name}" (Init ${added.initiative}).`, 'success');
+          }
+        });
+
+        // Quick Sample Preset Buttons
+        document.querySelectorAll('.quick-preset').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            const key = String(e.currentTarget.dataset.preset || '').trim();
+            const preset = QUICK_PRESETS[key];
+            if (!preset) return;
+            const added = addCombatant({ ...preset });
+            if (added) {
+              showToast(`Added ${added.type}: ${added.name} (Init ${added.initiative}).`, 'success');
+            }
+          });
+        });
+
+        // Initiative Roster Event Delegation
+        const combatantListEl = document.getElementById('combatant-list');
+        combatantListEl.addEventListener('click', (e) => {
+          const actionBtn = e.target.closest('[data-action-toggle]');
+          if (actionBtn) {
+            toggleActionFlag(actionBtn.dataset.combatantId, actionBtn.dataset.actionToggle);
+            return;
+          }
+
+          const setTurnBtn = e.target.closest('[data-set-turn]');
+          if (setTurnBtn) {
+            setActiveTurn(setTurnBtn.dataset.setTurn);
+            return;
+          }
+
+          const attachEffBtn = e.target.closest('[data-attach-effect-for]');
+          if (attachEffBtn) {
+            openEffectModal(attachEffBtn.dataset.attachEffectFor);
+            return;
+          }
+
+          const moveBtn = e.target.closest('[data-move-combatant]');
+          if (moveBtn) {
+            moveCombatant(moveBtn.dataset.moveCombatant, moveBtn.dataset.moveDir);
+            return;
+          }
+
+          const editBtn = e.target.closest('[data-edit-combatant]');
+          if (editBtn) {
+            openEditCombatantModal(editBtn.dataset.editCombatant);
+            return;
+          }
+
+          const removeBtn = e.target.closest('[data-remove-combatant]');
+          if (removeBtn) {
+            removeCombatant(removeBtn.dataset.removeCombatant);
+          }
+        });
+
+        combatantListEl.addEventListener('change', (e) => {
+          const noteInput = e.target.closest('[data-action-note]');
+          if (!noteInput) return;
+          const c = state.combatants.find((item) => item.id === noteInput.dataset.actionNote);
+          if (!c) return;
+          c.actions.actionNote = noteInput.value.trim();
+          if (c.actions.actionNote) {
+            logEvent('action', `${c.name} note: "${c.actions.actionNote}"`);
+          }
+          persistAutosave();
+          renderCombatLog();
+        });
+
+        // Persistent Effects Panel & Modal
+        document.getElementById('btn-open-effect-modal').addEventListener('click', () => openEffectModal(''));
+        document.getElementById('btn-close-effect-modal').addEventListener('click', closeEffectModal);
+        document.getElementById('btn-cancel-effect-modal').addEventListener('click', closeEffectModal);
+
+        // Backdrop click closes modal cleanly
+        document.getElementById('effect-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'effect-modal') closeEffectModal();
+        });
+
+        document.getElementById('effect-filter-combatant').addEventListener('change', (e) => {
+          effectFilterId = e.target.value;
+          renderEffectsList();
+        });
+
+        document.querySelectorAll('.eff-tpl').forEach((tplBtn) => {
+          tplBtn.addEventListener('click', () => {
+            applyEffectPresetToForm(tplBtn.dataset.effTpl);
+          });
+        });
+
+        document.getElementById('effect-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const errEl = document.getElementById('effect-modal-error');
+          const targetId = document.getElementById('eff-target').value;
+          const nameVal = document.getElementById('eff-name').value;
+
+          const result = attachPersistentEffect({
+            targetId,
+            name: nameVal,
+            sourceName: document.getElementById('eff-source-name').value,
+            durationRounds: document.getElementById('eff-duration').value,
+            expiresOn: document.getElementById('eff-expires-on').value,
+            saveTrigger: document.getElementById('eff-save-trigger').value,
+            periodicTrigger: document.getElementById('eff-periodic-trigger').value,
+            notes: document.getElementById('eff-notes').value,
+          });
+
+          if (!result.ok) {
+            if (errEl) {
+              errEl.textContent = result.error;
+              errEl.classList.remove('hidden');
+            }
+            return;
+          }
+
+          closeEffectModal();
+        });
+
+        // Active Effect Card Actions (Saved, Apply Effect Now, -1 Round, Remove)
+        document.getElementById('effects-list').addEventListener('click', (e) => {
+          const savedBtn = e.target.closest('[data-effect-saved]');
+          if (savedBtn) {
+            markEffectSaved(savedBtn.dataset.effectSaved);
+            return;
+          }
+          const trigBtn = e.target.closest('[data-effect-trigger]');
+          if (trigBtn) {
+            applyEffectTriggerNow(trigBtn.dataset.effectTrigger);
+            return;
+          }
+          const decBtn = e.target.closest('[data-effect-dec]');
+          if (decBtn) {
+            decrementEffectOneRound(decBtn.dataset.effectDec);
+            return;
+          }
+          const remBtn = e.target.closest('[data-remove-effect]');
+          if (remBtn) {
+            removeEffect(remBtn.dataset.removeEffect);
+          }
+        });
+
+        // Edit Combatant Modal
+        document.getElementById('btn-close-edit-modal').addEventListener('click', closeEditCombatantModal);
+        document.getElementById('btn-cancel-edit-modal').addEventListener('click', closeEditCombatantModal);
+        document.getElementById('edit-combatant-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'edit-combatant-modal') closeEditCombatantModal();
+        });
+
+        document.getElementById('edit-combatant-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const id = document.getElementById('edit-comb-id').value;
+          const c = state.combatants.find((item) => item.id === id);
+          if (!c) return;
+
+          const newName = document.getElementById('edit-comb-name').value.trim();
+          const newType = document.getElementById('edit-comb-type').value;
+          const newInit = parseInitValue(document.getElementById('edit-comb-init').value, c.initiative);
+
+          c.name = newName || c.name;
+          c.type = newType;
+          c.initiative = newInit;
+
+          if (state.autoSort) {
+            sortCombatantsByInitiative();
+          }
+
+          logEvent('combatant', `Updated ${c.type} "${c.name}" (Init ${c.initiative}).`);
+          closeEditCombatantModal();
+          showToast(`Updated ${c.name}.`, 'success');
+          renderAll();
+        });
+
+        // Tabs: Combat Log vs Saved Encounters
+        document.getElementById('tab-combat-log').addEventListener('click', () => {
+          activeTab = 'log';
+          renderTabs();
+        });
+        document.getElementById('tab-saved-encounters').addEventListener('click', () => {
+          activeTab = 'saved';
+          renderTabs();
+        });
+
+        // Combat Log Controls
+        document.getElementById('log-note-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const input = document.getElementById('log-note-input');
+          const text = input.value.trim();
+          if (!text) return;
+          logEvent('note', text);
+          input.value = '';
+          renderCombatLog();
+          persistAutosave();
+        });
+
+        document.getElementById('log-round-filter').addEventListener('change', (e) => {
+          logRoundFilter = e.target.value;
+          renderCombatLog();
+        });
+
+        document.getElementById('btn-clear-log').addEventListener('click', () => {
+          state.logs = [];
+          logEvent('system', `Log cleared at Round ${state.round}.`);
+          showToast('Combat log cleared.', 'info');
+          renderCombatLog();
+          persistAutosave();
+        });
+
+        // Saved Snapshots, Exports & PHP Sync
+        document.getElementById('btn-save-encounter').addEventListener('click', saveCurrentEncounterSnapshot);
+        document.getElementById('btn-export-md').addEventListener('click', () => exportMarkdownLog(null));
+        document.getElementById('btn-export-json').addEventListener('click', exportEncounterJson);
+
+        document.getElementById('import-json-input').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file) {
+            handleImportJsonFile(file);
+            e.target.value = '';
+          }
+        });
+
+        document.getElementById('saved-encounters-list').addEventListener('click', (e) => {
+          const loadBtn = e.target.closest('[data-load-saved]');
+          if (loadBtn) {
+            loadSavedEncounterById(loadBtn.dataset.loadSaved);
+            return;
+          }
+          const exportMdBtn = e.target.closest('[data-export-md-saved]');
+          if (exportMdBtn) {
+            const snap = savedEncounters.find((s) => s.id === exportMdBtn.dataset.exportMdSaved);
+            if (snap && snap.state) {
+              exportMarkdownLog(snap.state);
+            }
+            return;
+          }
+          const delBtn = e.target.closest('[data-delete-saved]');
+          if (delBtn) {
+            deleteSavedEncounterById(delBtn.dataset.deleteSaved);
+          }
+        });
+
+        const phpInput = document.getElementById('php-endpoint-url');
+        if (phpInput) {
+          try {
+            phpInput.value = localStorage.getItem(STORAGE_KEY_PHP_URL) || 'save-encounter.php';
+          } catch (_err) {
+            phpInput.value = 'save-encounter.php';
+          }
+        }
+
+        document.getElementById('btn-sync-php').addEventListener('click', syncToPhpEndpoint);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+          initEvents();
+          renderAll();
+        });
+      } else {
+        initEvents();
+        renderAll();
+      }
+    })();
+  </script>
+</body>
+</html>
